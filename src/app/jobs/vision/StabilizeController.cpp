@@ -1,4 +1,5 @@
 #include "app/jobs/vision/StabilizeController.h"
+#include "core/storage/StorageManager.h"
 #include "app/bin/AssetLibrary.h"
 
 #include "app/editor/AppController.h"
@@ -78,7 +79,7 @@ QString StabilizeController::transformFilter(int smoothing, bool tripod)
 QString StabilizeController::analysisPath(const QString &sourcePath, drift::TimeUs rangeIn,
                                           drift::TimeUs rangeOut)
 {
-    const QString dir = drift::stabilizationCacheDir();
+    const QString dir = drift::storage::ensureDir(drift::storage::Location::Stabilization);
     if (dir.isEmpty())
         return {};
     const QFileInfo sourceInfo(sourcePath);
@@ -256,7 +257,7 @@ void StabilizeController::run(int trackIndex, int clipIndex)
         return;
     }
 
-    const QString dir = drift::stabilizationCacheDir();
+    const QString dir = drift::storage::ensureDir(drift::storage::Location::Stabilization);
     if (dir.isEmpty()) {
         m_app->setLastMessage(tr("Could not create stabilization cache directory"), QStringLiteral("error"));
         return;

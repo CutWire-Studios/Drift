@@ -1,0 +1,23 @@
+{
+  "$type": "project",
+  "$version": 1,
+  "id": "11111111-2222-3333-4444-555555555555",
+  "author": "A",
+  "background": {
+    "kind": "color",
+    "blurStrength": 20,
+    "color": "#ff000000"
+  },
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "description": "D",
+  "fps": 25,
+  "height": 1080,
+  "modifiedAt": "2026-01-02T03:04:06.000Z",
+  "openSequenceTabs": ["seq-1"],
+  "projectName": "Rich",
+  "sampleRate": 48000,
+  "teleprompterScript": "say it",
+  "width": 1920,
+  "workAreaInUs": 100,
+  "workAreaOutUs": 5000000
+}

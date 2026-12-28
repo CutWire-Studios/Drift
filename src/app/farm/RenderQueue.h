@@ -13,6 +13,10 @@
 #include <functional>
 #include <memory>
 
+namespace drift {
+class Project;
+}
+
 namespace drift::farm {
 
 class WorkerProcess;
@@ -92,7 +96,7 @@ public:
     int activeCount() const;
 
     // What `addCurrent` snapshots; set by the app, which owns the open project.
-    void setSnapshotProvider(std::function<QByteArray()> provider) { m_snapshot = std::move(provider); }
+    void setSnapshotProvider(std::function<drift::Project()> provider) { m_snapshot = std::move(provider); }
 
     // From the export dialog. `target` is "local" or "farm"; `hold` forces the job to wait for
     // start() even when the queue auto-starts. Returns the job id, empty if nothing could be queued.
@@ -150,6 +154,8 @@ private:
     void startLocal(const QString &id);
     void finishLocal(const QString &id, const TaskResult &result);
     void setProgress(const QString &id, double fraction);
+    // Writes `project` beside the queue, for addProjectFile to copy. Empty after telling the user it failed.
+    QString writeStaging(const drift::Project &project);
     QString directory() const { return m_directory; }
 
     QString m_directory;
@@ -157,7 +163,7 @@ private:
     bool m_autoStart = false;
     bool m_paused = false;
     bool m_useProcess = true;
-    std::function<QByteArray()> m_snapshot;
+    std::function<drift::Project()> m_snapshot;
     QTimer m_saveTimer;
 
     QString m_runningId;

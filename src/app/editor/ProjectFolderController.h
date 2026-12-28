@@ -119,6 +119,7 @@ public:
         drift::projdir::FileMap aux; // scripts, data and template.json: what changes re-run the scripts
         QJsonObject doc;
         QList<drift::projdir::Problem> problems;
+        drift::parts::PreservedParts preserved; // files of a newer Drift
         bool ok = false;
         bool scriptsChangedDoc = false;
     };

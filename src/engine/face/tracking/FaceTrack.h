@@ -75,8 +75,7 @@ void smoothFaceTrack(FaceTrack *track, int radius = 2);
 void applyFaceUniforms(QMap<QString, QVariant> *parameters,
                        const QList<FaceAnchors> &faceSlots);
 
-// <AppDataLocation>/facetracks, created on demand. Mirrors matteCacheDir().
-QString faceTrackCacheDir();
+// A fresh, unused path in Location::FaceTracks, created on demand.
 QString newFaceTrackPath();
 
 // Where a face-swap source photo's landmarks live: <AppDataLocation>/faceswapsources/<key>.json.

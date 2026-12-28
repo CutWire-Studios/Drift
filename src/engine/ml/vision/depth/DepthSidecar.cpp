@@ -1,5 +1,5 @@
 #include "engine/ml/vision/depth/DepthSidecar.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -474,16 +474,6 @@ std::shared_ptr<const DepthSidecar> loadDepthSidecarCached(const QString &path)
         qWarning("[depth] %s", qUtf8Printable(opened.error()));
     g_cache.insert(path, {info.lastModified(), info.size(), sidecar});
     return sidecar;
-}
-
-QString depthCacheDir()
-{
-    const QString base = drift::cacheRoot();
-    if (base.isEmpty())
-        return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("depth"));
-    QDir().mkpath(dir);
-    return dir;
 }
 
 } // namespace drift

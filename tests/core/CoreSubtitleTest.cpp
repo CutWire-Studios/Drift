@@ -816,6 +816,18 @@ void CoreTest::vttParseFeatures()
     QCOMPARE(cues[1].endUs, drift::secondsToUs(62.0));
 }
 
+void CoreTest::vttUnrepresentableTimestampError()
+{
+    // One overflows the conversion to microseconds, the other does not even fit 64 bits.
+    for (const char *hours : {"8888888888888888", "99999999999999999999"}) {
+        const QString vtt = QStringLiteral("WEBVTT\n\n00:00:01.000 --> %1:00:00.000\nToo far\n")
+                                .arg(QLatin1String(hours));
+        const drift::SubtitleParseResult result = drift::parseVttDetailed(vtt);
+        QVERIFY(result.cues.isEmpty());
+        QCOMPARE(result.errors.size(), 1);
+    }
+}
+
 void CoreTest::vttMissingHeaderError()
 {
     const QString vtt = QStringLiteral("00:00:01.000 --> 00:00:02.000\nNo header\n");

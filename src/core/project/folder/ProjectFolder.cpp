@@ -1,6 +1,8 @@
 #include "core/project/folder/ProjectFolder.h"
 
-#include "core/project/folder/ProjectFormat.h"
+#include "core/project/Project.h"
+#include "core/project/folder/OldFolderLayout.h"
+#include "core/project/folder/ProjectLint.h"
 #include "core/project/folder/ProjectSchema.h"
 
 #include <QDir>
@@ -20,11 +22,13 @@ namespace drift::projdir {
 
 namespace {
 
-const QString kSchemaKey = QStringLiteral("$schema");
+const QString kProjectFile = QStringLiteral("project.json");
 
 bool keyBefore(const QString &a, const QString &b)
 {
-    static const QStringList priority{QStringLiteral("$schema"), QStringLiteral("id"),
+    static const QStringList priority{QStringLiteral("$schema"), QStringLiteral("$type"),
+                                      QStringLiteral("$version"), QStringLiteral("$minReader"),
+                                      QStringLiteral("id"),
                                       QStringLiteral("type"), QStringLiteral("kind"),
                                       QStringLiteral("name")};
     const qsizetype pa = priority.indexOf(a);
@@ -108,7 +112,11 @@ void appendValue(QByteArray &out, const QJsonValue &v, int depth, bool oneLine)
         out += v.toBool() ? "true" : "false";
         return;
     case QJsonValue::Double:
-        appendNumber(out, v.toDouble());
+        // An integer past 2^53 would lose digits as a double.
+        if (const QVariant number = v.toVariant(); number.typeId() == QMetaType::LongLong)
+            out += QByteArray::number(number.toLongLong());
+        else
+            appendNumber(out, v.toDouble());
         return;
     case QJsonValue::String:
         appendString(out, v.toString());
@@ -166,116 +174,6 @@ void appendValue(QByteArray &out, const QJsonValue &v, int depth, bool oneLine)
         out += '}';
         return;
     }
-    }
-}
-
-QByteArray compact(const QJsonObject &object)
-{
-    return QJsonDocument(object).toJson(QJsonDocument::Compact);
-}
-
-// Absolute media path under the folder -> relative; relative -> absolute. Resource (":/") and URL
-// paths are left alone.
-void relativize(QJsonObject &object, const QString &key, const QString &root)
-{
-    const QString value = object.value(key).toString();
-    if (value.isEmpty() || root.isEmpty() || QDir::isRelativePath(value))
-        return;
-    const QString cleanRoot = QDir::cleanPath(root);
-    const QString clean = QDir::cleanPath(value);
-    if (clean.startsWith(cleanRoot + QLatin1Char('/')))
-        object.insert(key, clean.mid(cleanRoot.size() + 1));
-}
-
-void absolutize(QJsonObject &object, const QString &key, const QString &root)
-{
-    const QString value = object.value(key).toString();
-    if (value.isEmpty() || root.isEmpty() || !QDir::isRelativePath(value)
-        || value.contains(QLatin1String("://")))
-        return;
-    object.insert(key, QDir::cleanPath(root + QLatin1Char('/') + value));
-}
-
-QString trackFileName(int index, int width, const QJsonObject &track)
-{
-    QString slug = slugify(track.value(QStringLiteral("name")).toString());
-    QString name = QStringLiteral("%1-%2").arg(index + 1, width, 10, QLatin1Char('0'))
-                       .arg(slugify(track.value(QStringLiteral("type")).toString(QStringLiteral("track"))));
-    if (!slug.isEmpty())
-        name += QLatin1Char('-') + slug;
-    return name + QStringLiteral(".json");
-}
-
-// "07-video-intro.json" sorts by 7, then by the rest, so a hand-added "10-..." lands after "9-...".
-bool naturalLess(const QString &a, const QString &b)
-{
-    const auto lead = [](const QString &s) {
-        int n = 0;
-        while (n < s.size() && s.at(n).isDigit())
-            ++n;
-        return n ? s.left(n).toLongLong() : -1;
-    };
-    const qint64 na = lead(a);
-    const qint64 nb = lead(b);
-    if (na != nb)
-        return na < nb;
-    return a < b;
-}
-
-// Every file names its schema, relative to itself, so any JSON language server validates and completes it.
-void put(FileMap &files, const QString &path, QJsonObject object)
-{
-    const QString ref = schemaRefFor(path);
-    if (!ref.isEmpty())
-        object.insert(kSchemaKey, ref);
-    files.insert(path, canonicalJson(object));
-}
-
-void splitTracks(const QJsonArray &tracks, const QString &dir, const QString &root, FileMap &files,
-                 QSet<QString> &sidecarDirs)
-{
-    const int width = qMax(2, static_cast<int>(QString::number(tracks.size()).size()));
-    for (int i = 0; i < tracks.size(); ++i) {
-        QJsonObject track = tracks.at(i).toObject();
-        QList<QJsonObject> clips;
-        for (const QJsonValue &v : track.value(QStringLiteral("clips")).toArray())
-            clips.append(v.toObject());
-        std::stable_sort(clips.begin(), clips.end(), [](const QJsonObject &a, const QJsonObject &b) {
-            return a.value(QStringLiteral("timelineStartUs")).toDouble()
-                < b.value(QStringLiteral("timelineStartUs")).toDouble();
-        });
-
-        QJsonArray outClips;
-        for (QJsonObject clip : std::as_const(clips)) {
-            relativize(clip, QStringLiteral("path"), root);
-            const QString clipId = clip.value(QStringLiteral("id")).toString();
-            const QString sidecar = safeId(clipId);
-            // A duplicate id would have two clips share one folder; the second stays inline.
-            if (!clipId.isEmpty() && !sidecarDirs.contains(sidecar)) {
-                QStringList used;
-                for (const SidecarGroup &group : sidecarGroups()) {
-                    QJsonObject payload;
-                    for (const QString &key : group.keys) {
-                        if (clip.contains(key))
-                            payload.insert(key, clip.value(key));
-                    }
-                    if (payload.isEmpty() || compact(payload).size() <= kSidecarThresholdBytes)
-                        continue;
-                    for (auto it = payload.begin(); it != payload.end(); ++it)
-                        clip.remove(it.key());
-                    put(files, QStringLiteral("sidecars/%1/%2.json").arg(sidecar, group.name), payload);
-                    used.append(group.name);
-                }
-                if (!used.isEmpty()) {
-                    sidecarDirs.insert(sidecar);
-                    used.sort();
-                    clip.insert(QStringLiteral("sidecars"), QJsonArray::fromStringList(used));
-                }
-            }
-            outClips.append(clip);
-        }
-        track.insert(QStringLiteral("clips"), outClips);
-        put(files, dir + QLatin1Char('/') + trackFileName(i, width, track), track);
     }
 }
 
@@ -363,275 +261,76 @@ QString safeId(const QString &id)
     return out;
 }
 
-FileMap splitProject(const QJsonObject &doc, const QString &rootDir)
+FileMap splitProject(const QJsonObject &doc, const QString &rootDir, const parts::PreservedParts &preserved)
 {
-    FileMap files;
-    QJsonObject project = doc;
-    for (const char *key : {"assets", "binFolders", "tracks", "bookmarks", "sequences", "guides"})
-        project.remove(QLatin1String(key));
-    put(files, QStringLiteral("project.json"), project);
-
-    QJsonArray assetOrder;
-    QSet<QString> usedNames;
-    for (const QJsonValue &v : doc.value(QStringLiteral("assets")).toArray()) {
-        QJsonObject asset = v.toObject();
-        const QString id = asset.value(QStringLiteral("id")).toString();
-        assetOrder.append(id);
-        if (asset.contains(QStringLiteral("transcript"))) {
-            put(files, QStringLiteral("transcripts/%1.json").arg(safeId(id)),
-                asset.value(QStringLiteral("transcript")).toObject());
-            asset.remove(QStringLiteral("transcript"));
-        }
-        relativize(asset, QStringLiteral("path"), rootDir);
-        QString name = safeId(id);
-        const QString slug = slugify(asset.value(QStringLiteral("name")).toString());
-        if (!slug.isEmpty())
-            name += QLatin1Char('-') + slug;
-        QString candidate = name;
-        for (int n = 2; usedNames.contains(candidate); ++n)
-            candidate = QStringLiteral("%1~%2").arg(name).arg(n);
-        usedNames.insert(candidate);
-        put(files, QStringLiteral("assets/%1.json").arg(candidate), asset);
-    }
-
-    put(files, QStringLiteral("bin.json"),
-        {{QStringLiteral("assetOrder"), assetOrder},
-         {QStringLiteral("folders"), doc.value(QStringLiteral("binFolders")).toArray()}});
-    put(files, QStringLiteral("markers.json"),
-        {{QStringLiteral("markers"), doc.value(QStringLiteral("bookmarks")).toArray()}});
-    if (doc.contains(QStringLiteral("guides")))
-        put(files, QStringLiteral("guides.json"), doc.value(QStringLiteral("guides")).toObject());
-
-    QSet<QString> sidecarDirs;
-    splitTracks(doc.value(QStringLiteral("tracks")).toArray(), QStringLiteral("timeline/tracks"),
-                rootDir, files, sidecarDirs);
-
-    QList<QJsonObject> sequences;
-    for (const QJsonValue &v : doc.value(QStringLiteral("sequences")).toArray())
-        sequences.append(v.toObject());
-    std::sort(sequences.begin(), sequences.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value(QStringLiteral("id")).toString() < b.value(QStringLiteral("id")).toString();
-    });
-    QSet<QString> usedSlugs;
-    for (const QJsonObject &sequence : std::as_const(sequences)) {
-        const QString id = sequence.value(QStringLiteral("id")).toString();
-        QString slug = slugify(id);
-        if (slug.isEmpty())
-            slug = QStringLiteral("sequence");
-        QString candidate = slug;
-        for (int n = 2; usedSlugs.contains(candidate); ++n)
-            candidate = QStringLiteral("%1-%2").arg(slug).arg(n);
-        usedSlugs.insert(candidate);
-        const QString dir = QStringLiteral("sequences/") + candidate;
-        put(files, dir + QStringLiteral("/sequence.json"), {{QStringLiteral("id"), id}});
-        splitTracks(sequence.value(QStringLiteral("tracks")).toArray(), dir + QStringLiteral("/tracks"),
-                    rootDir, files, sidecarDirs);
-    }
-    return files;
+    parts::SplitOptions options;
+    options.rootDir = rootDir;
+    options.forFolder = true;
+    options.preserved = &preserved;
+    return parts::splitDocument(doc, options);
 }
-
-namespace {
-
-QStringList filesUnder(const FileMap &files, const QString &prefix)
-{
-    QStringList out;
-    for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
-        if (it.key().startsWith(prefix) && it.key().endsWith(QLatin1String(".json"))
-            && !it.key().mid(prefix.size()).contains(QLatin1Char('/')))
-            out.append(it.key());
-    }
-    std::sort(out.begin(), out.end(), [](const QString &a, const QString &b) {
-        return naturalLess(a.section(QLatin1Char('/'), -1), b.section(QLatin1Char('/'), -1));
-    });
-    return out;
-}
-
-struct Reader
-{
-    const FileMap &files;
-    QList<Problem> &problems;
-    bool ok = true;
-
-    bool read(const QString &file, QJsonObject *out)
-    {
-        QJsonValue value;
-        Problem problem;
-        if (!parseJsonFile(file, files.value(file), &value, &problem)) {
-            problems.append(problem);
-            ok = false;
-            return false;
-        }
-        if (!value.isObject()) {
-            problems.append({file, 1, 1, QStringLiteral("Expected a JSON object")});
-            ok = false;
-            return false;
-        }
-        *out = value.toObject();
-        out->remove(kSchemaKey);
-        return true;
-    }
-};
-
-QJsonArray joinTracks(Reader &reader, const FileMap &files, const QString &dir, const QString &root,
-                      QSet<QString> &claimedSidecars)
-{
-    QJsonArray tracks;
-    for (const QString &file : filesUnder(files, dir + QLatin1Char('/'))) {
-        QJsonObject track;
-        if (!reader.read(file, &track))
-            continue;
-        QJsonArray clips;
-        for (const QJsonValue &v : track.value(QStringLiteral("clips")).toArray()) {
-            QJsonObject clip = v.toObject();
-            const QString clipId = clip.value(QStringLiteral("id")).toString();
-            const QString sidecar = safeId(clipId);
-            const QStringList declared = [&] {
-                QStringList l;
-                for (const QJsonValue &g : clip.value(QStringLiteral("sidecars")).toArray())
-                    l.append(g.toString());
-                return l;
-            }();
-            clip.remove(QStringLiteral("sidecars"));
-            if (!clipId.isEmpty()) {
-                for (const SidecarGroup &group : sidecarGroups()) {
-                    const QString path = QStringLiteral("sidecars/%1/%2.json").arg(sidecar, group.name);
-                    if (!files.contains(path)) {
-                        if (declared.contains(group.name))
-                            reader.problems.append({file, 1, 1,
-                                                    QStringLiteral("Clip %1 lists sidecar \"%2\" but %3 is missing")
-                                                        .arg(clipId, group.name, path),
-                                                    QStringLiteral("warning")});
-                        continue;
-                    }
-                    QJsonObject payload;
-                    if (!reader.read(path, &payload))
-                        continue;
-                    claimedSidecars.insert(path);
-                    for (auto it = payload.constBegin(); it != payload.constEnd(); ++it)
-                        clip.insert(it.key(), it.value());
-                }
-            }
-            absolutize(clip, QStringLiteral("path"), root);
-            clips.append(clip);
-        }
-        track.insert(QStringLiteral("clips"), clips);
-        tracks.append(track);
-    }
-    return tracks;
-}
-
-} // namespace
 
 JoinResult joinProject(const FileMap &files, const QString &rootDir)
 {
-    JoinResult result;
-    Reader reader{files, result.problems};
+    if (isOldLayout(files))
+        return joinOldLayout(files, rootDir);
 
-    QJsonObject doc;
-    if (!files.contains(QStringLiteral("project.json"))) {
-        result.problems.append({QStringLiteral("project.json"), 1, 1, QStringLiteral("project.json is missing")});
+    JoinResult result;
+    if (!files.contains(kProjectFile)) {
+        result.problems.append({kProjectFile, 1, 1, QStringLiteral("project.json is missing")});
         result.ok = false;
         return result;
     }
-    reader.read(QStringLiteral("project.json"), &doc);
-
-    QJsonObject bin;
-    if (files.contains(QStringLiteral("bin.json")))
-        reader.read(QStringLiteral("bin.json"), &bin);
-    doc.insert(QStringLiteral("binFolders"), bin.value(QStringLiteral("folders")).toArray());
-
-    QJsonObject markers;
-    if (files.contains(QStringLiteral("markers.json")))
-        reader.read(QStringLiteral("markers.json"), &markers);
-    doc.insert(QStringLiteral("bookmarks"), markers.value(QStringLiteral("markers")).toArray());
-
-    if (files.contains(QStringLiteral("guides.json"))) {
-        QJsonObject guides;
-        if (reader.read(QStringLiteral("guides.json"), &guides))
-            doc.insert(QStringLiteral("guides"), guides);
+    const parts::JoinedDocument joined =
+        parts::joinDocument(files, {.rootDir = rootDir, .forFolder = true, .table = nullptr});
+    for (const parts::JoinIssue &issue : joined.issues) {
+        using Kind = parts::JoinIssue::Kind;
+        const bool fatal = issue.kind == Kind::Damaged || issue.kind == Kind::Refused;
+        result.ok = result.ok && !fatal;
+        Problem problem{issue.path, issue.line, issue.column, issue.message,
+                        fatal ? QStringLiteral("error") : QStringLiteral("warning")};
+        if (!issue.clipId.isEmpty())
+            locateKey(files.value(issue.path), issue.clipId, {}, &problem.line, &problem.column);
+        result.problems.append(problem);
     }
-
-    // Order from bin.json; files it does not list (added by hand) follow in file-name order.
-    QHash<QString, QJsonObject> byId;
-    QStringList fileOrder;
-    for (const QString &file : filesUnder(files, QStringLiteral("assets/"))) {
-        QJsonObject asset;
-        if (!reader.read(file, &asset))
-            continue;
-        const QString id = asset.value(QStringLiteral("id")).toString();
-        const QString transcript = QStringLiteral("transcripts/%1.json").arg(safeId(id));
-        if (files.contains(transcript)) {
-            QJsonObject body;
-            if (reader.read(transcript, &body))
-                asset.insert(QStringLiteral("transcript"), body);
-        }
-        absolutize(asset, QStringLiteral("path"), rootDir);
-        byId.insert(id, asset);
-        fileOrder.append(id);
-    }
-    QJsonArray assets;
-    QSet<QString> placed;
-    for (const QJsonValue &v : bin.value(QStringLiteral("assetOrder")).toArray()) {
-        const QString id = v.toString();
-        if (byId.contains(id) && !placed.contains(id)) {
-            assets.append(byId.value(id));
-            placed.insert(id);
+    if (!result.ok)
+        return result;
+    result.doc = joined.toDoc();
+    result.doc.insert(QStringLiteral("version"), Project::kCurrentVersion);
+    result.preserved = joined.preserved;
+    if (!result.preserved.isEmpty()) {
+        if (const auto project = Project::fromJson(result.doc)) {
+            QJsonObject doc = project->toJson(true);
+            if (joined.guides)
+                doc.insert(QStringLiteral("guides"), *joined.guides);
+            parts::recordBaseline(result.preserved, splitProject(doc, rootDir));
         }
     }
-    for (const QString &id : fileOrder) {
-        if (!placed.contains(id)) {
-            assets.append(byId.value(id));
-            placed.insert(id);
-        }
-    }
-    doc.insert(QStringLiteral("assets"), assets);
-
-    QSet<QString> claimed;
-    doc.insert(QStringLiteral("tracks"),
-               joinTracks(reader, files, QStringLiteral("timeline/tracks"), rootDir, claimed));
-
-    QJsonArray sequences;
-    QStringList seqFiles;
-    for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
-        if (it.key().startsWith(QLatin1String("sequences/")) && it.key().endsWith(QLatin1String("/sequence.json")))
-            seqFiles.append(it.key());
-    }
-    QList<QJsonObject> sequenceDocs;
-    for (const QString &file : seqFiles) {
-        QJsonObject sequence;
-        if (!reader.read(file, &sequence))
-            continue;
-        const QString dir = file.left(file.size() - int(strlen("/sequence.json")));
-        sequence.insert(QStringLiteral("tracks"),
-                        joinTracks(reader, files, dir + QStringLiteral("/tracks"), rootDir, claimed));
-        sequenceDocs.append(sequence);
-    }
-    std::sort(sequenceDocs.begin(), sequenceDocs.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value(QStringLiteral("id")).toString() < b.value(QStringLiteral("id")).toString();
-    });
-    for (const QJsonObject &sequence : std::as_const(sequenceDocs))
-        sequences.append(sequence);
-    if (!sequences.isEmpty())
-        doc.insert(QStringLiteral("sequences"), sequences);
-
-    result.ok = reader.ok;
-    if (result.ok)
-        result.doc = doc;
     return result;
 }
 
 namespace {
 
-bool managed(const QString &rel)
+// The top-level files and directories a project owns. sidecars/ is the old layout's.
+bool isProjectPath(const QString &rel)
 {
-    if (rel == QLatin1String("project.json") || rel == QLatin1String("bin.json")
-        || rel == QLatin1String("markers.json") || rel == QLatin1String("guides.json"))
-        return true;
+    if (!rel.endsWith(QLatin1String(".json")))
+        return false;
     for (const char *dir : {"assets/", "timeline/", "sequences/", "sidecars/", "transcripts/"}) {
         if (rel.startsWith(QLatin1String(dir)))
-            return rel.endsWith(QLatin1String(".json"));
+            return true;
     }
-    return false;
+    return !kindForPath(rel).isEmpty() && rel != QLatin1String("template.json");
+}
+
+// A file of a newer Drift, or one that has nothing to do with Drift. Not ours to overwrite or delete.
+bool isForeign(const QString &rel, const QByteArray &bytes)
+{
+    QJsonValue value;
+    if (!parseJsonFile(rel, bytes, &value, nullptr) || !value.isObject())
+        return kindForPath(rel).isEmpty();
+    const parts::PartHeader::State state = parts::partHeader(parts::partTable(), rel, value.toObject()).state;
+    return state == parts::PartHeader::State::Newer || state == parts::PartHeader::State::Unknown;
 }
 
 } // namespace
@@ -645,7 +344,7 @@ FileMap readProjectFolder(const QString &dir)
     const QDir base(dir);
     while (it.hasNext()) {
         const QString rel = base.relativeFilePath(it.next());
-        if (!managed(rel))
+        if (!isProjectPath(rel))
             continue;
         QFile file(base.filePath(rel));
         if (file.open(QIODevice::ReadOnly))
@@ -678,7 +377,7 @@ QByteArray readFile(const QString &path, bool *exists)
 } // namespace
 
 WriteReport writeProjectFolder(const QString &dir, const FileMap &files, const FileMap *known,
-                               const QString &conflictDir)
+                               const QString &conflictDir, const parts::PreservedParts &preserved)
 {
     WriteReport report;
     const QDir base(dir);
@@ -691,30 +390,51 @@ WriteReport writeProjectFolder(const QString &dir, const FileMap &files, const F
         if (!conflictDir.isEmpty() && !ours.isNull())
             writeFile(QDir(conflictDir).filePath(rel), ours);
     };
-    for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
-        const QString path = base.filePath(it.key());
+    // The part of a newer Drift a file holds goes on in this set, moved or without deleted clips.
+    QSet<QString> carried;
+    for (const parts::PreservedPart &part : preserved.parts)
+        carried.insert(part.path);
+
+    // project.json last: until it is replaced, a folder in the old layout is still read as one.
+    QStringList order = files.keys();
+    if (order.removeOne(kProjectFile))
+        order.append(kProjectFile);
+    for (const QString &rel : std::as_const(order)) {
+        const QByteArray &bytes = *files.constFind(rel);
+        const QString path = base.filePath(rel);
         bool exists = false;
         const QByteArray disk = readFile(path, &exists);
-        if (exists && disk == it.value())
+        if (exists && disk == bytes)
             continue;
         if (known) {
-            const bool knew = known->contains(it.key());
-            const bool untouched = knew ? (exists && disk == known->value(it.key())) : !exists;
+            const bool knew = known->contains(rel);
+            const bool untouched = knew ? (exists && disk == known->value(rel)) : !exists;
             if (!untouched) {
-                conflict(it.key(), it.value());
+                conflict(rel, bytes);
                 continue;
             }
         }
-        if (!writeFile(path, it.value())) {
+        if (exists && rel.endsWith(QLatin1String(".json")) && !carried.contains(rel) && isForeign(rel, disk)
+            && rel != kProjectFile) {
+            conflict(rel, bytes);
+            continue;
+        }
+        if (!writeFile(path, bytes)) {
             report.error = QStringLiteral("Couldn't write %1").arg(path);
             return report;
         }
-        report.written.append(it.key());
+        report.written.append(rel);
     }
-    // Managed files that dropped out of the set: a deleted track, asset or sidecar.
+
+    // Files that dropped out of the set: those of a deleted track or asset, a feature no clip uses any
+    // more, and the files of the old layout when that is what `known` was. Any other file is left alone.
+    const bool converted = known && isOldLayout(*known);
     const FileMap existing = readProjectFolder(dir);
     for (auto it = existing.constBegin(); it != existing.constEnd(); ++it) {
         if (files.contains(it.key()))
+            continue;
+        const bool old = isOldLayoutFile(it.key());
+        if (old ? !converted : (!carried.contains(it.key()) && isForeign(it.key(), it.value())))
             continue;
         if (known && !known->contains(it.key()))
             continue;
@@ -725,7 +445,7 @@ WriteReport writeProjectFolder(const QString &dir, const FileMap &files, const F
         if (QFile::remove(base.filePath(it.key()))) {
             report.deleted.append(it.key());
             QDir parent = QFileInfo(base.filePath(it.key())).dir();
-            for (int i = 0; i < 3 && parent != base && parent.rmdir(QStringLiteral(".")); ++i)
+            for (int i = 0; i < 3 && parent != base && QDir().rmdir(parent.path()); ++i)
                 parent.cdUp();
         }
     }

@@ -1,0 +1,20 @@
+{
+  "$type": "stabilize",
+  "$version": 1,
+  "clips": {
+    "s-clip": {
+      "stabilizeAppliedMode": "bake",
+      "stabilizeAppliedSmoothing": 0,
+      "stabilizeAppliedTripod": true,
+      "stabilizeHasRestPose": true,
+      "stabilizeMode": "bake",
+      "stabilizeRestH": 1,
+      "stabilizeRestRot": 1,
+      "stabilizeRestW": 1,
+      "stabilizeRestX": 1,
+      "stabilizeRestY": 1,
+      "stabilizeSmoothing": 16,
+      "stabilizeTripod": true
+    }
+  }
+}

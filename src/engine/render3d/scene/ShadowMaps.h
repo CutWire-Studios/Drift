@@ -99,7 +99,7 @@ void bindShadowMaps(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgr
 void unbindShadowMaps(QOpenGLExtraFunctions *gl, int unit);
 
 // Turns on what every shadow map is drawn with (scissor test, depth offset, no colour writes) and puts
-// back what was there. The caller sets the scissor box, to one tile at a time.
+// back what was there. The caller sets the scissor box, to the whole atlas.
 struct ShadowStateGuard
 {
     QOpenGLExtraFunctions *gl;

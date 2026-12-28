@@ -1750,6 +1750,15 @@
       "descriptionSource": "Audio device used for recording voiceovers onto audio tracks."
     },
     {
+      "id": "audio-scrubbing",
+      "target": "settings:audio#audio-scrubbing",
+      "context": "SettingsAudioPage",
+      "source": "Audio scrubbing",
+      "keywords": "scrub playhead drag jog frame step sound",
+      "needs": [],
+      "descriptionSource": "Hear a short piece of the sound at each new position while you scrub the timeline or step through frames."
+    },
+    {
       "id": "controllers-enabled",
       "target": "settings:controllers#controllers-enabled",
       "context": "SettingsControllersPage",
@@ -2315,9 +2324,10 @@
       "id": "general-cache",
       "target": "settings:storage#general-cache",
       "context": "SettingsStoragePage",
-      "source": "Cache",
-      "keywords": "disk space thumbnails proxies",
-      "needs": []
+      "source": "What Drift keeps on this device",
+      "keywords": "clear cache disk space storage usage free up clean thumbnails proxies addons models unused projects",
+      "needs": [],
+      "descriptionSource": "Choose what to clear. Nothing is removed on its own."
     },
     {
       "id": "general-cache-location",

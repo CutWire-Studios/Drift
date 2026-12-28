@@ -1,0 +1,15 @@
+{
+  "$type": "subtitles",
+  "$version": 1,
+  "clips": {
+    "c-shape": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    }
+  }
+}

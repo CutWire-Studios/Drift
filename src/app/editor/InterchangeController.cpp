@@ -8,6 +8,7 @@
 #include "core/interchange/TimelineExporter.h"
 #include "core/interchange/premiere/MogrtReader.h"
 #include "engine/decode/probe/MediaProbe.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -347,9 +348,7 @@ void InterchangeController::startImport()
 
 void InterchangeController::importTemplate()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QString destDir =
-        QDir(base).filePath(QStringLiteral("templates/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+    const QString destDir = QDir(drift::storage::dir(drift::storage::Location::Templates)).filePath(QUuid::createUuid().toString(QUuid::WithoutBraces));
     QDir().mkpath(destDir);
 
     const auto tmpl = drift::mogrt::readTemplate(m_path, destDir);

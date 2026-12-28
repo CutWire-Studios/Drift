@@ -10,18 +10,20 @@ Contents: [layout](#layout), [conventions](#conventions), [units and ids](#units
 
 ```
 MyFilm.driftproj/
-  project.json            canvas size, fps, sample rate, background, work area, project info, format version
+  project.json            canvas size, fps, sample rate, background, work area, project info
   bin.json                bin folders and the asset order
   markers.json            timeline flags
   guides.json             preview guide sets
+  rhythm.json             beat maps; written by the editor
   assets/<id>-<slug>.json one file per media asset
-  timeline/tracks/NN-<type>-<name>.json
-                          one file per track: its settings and its clips, sorted by start. NN is the stacking order
+  timeline/tracks/NN-<type>-<name>/
+                          one folder per track; NN is the stacking order
+    track.json            its settings, transitions and clips, sorted by start
+    <feature>.json        one feature of its clips, by clip id: transform, speed, audio, fades, text, subtitles,
+                          shape, effects, masks, media3d, scene3d, sources, tracking, stabilize, cache
   sequences/<slug>/sequence.json
-  sequences/<slug>/tracks/NN-<type>-<name>.json
+  sequences/<slug>/tracks/NN-<type>-<name>/
                           nested timelines played by composite clips
-  sidecars/<clipId>/{keyframes,masks,effects,payload}.json
-                          the big parts of a clip, moved out of the track file once they pass ~600 bytes
   transcripts/<assetId>.json
   scripts/*.lua           Lua that generates tracks and clips (see Scripts)
   data/                   CSV and JSON the scripts read
@@ -32,14 +34,17 @@ MyFilm.driftproj/
   .drift/                 schemas, Lua type definitions, conflicts and caches; not versioned
 ```
 
-Files are read in name order where order matters (tracks), and the order of assets comes from `assetOrder` in `bin.json`; an asset file that `assetOrder` does not list is added after the listed ones, so you can create `assets/new.json` without touching anything else. A new track is a new file `timeline/tracks/05-video-b-roll.json`.
+Files are read in name order where order matters (tracks), and the order of assets comes from `assetOrder` in `bin.json`; an asset file that `assetOrder` does not list is added after the listed ones, so you can create `assets/new.json` without touching anything else. A new track is a new folder with a `track.json`, such as `timeline/tracks/05-video-b-roll/track.json`.
+
+A folder made by an older Drift has one file per track and a `sidecars/` folder. It opens as before, and the next save from the editor writes the layout above and removes the old files.
 
 ## Conventions
 
 - JSON, UTF-8, 2-space indent, one trailing newline. The editor rewrites files in exactly this form, so write it the same way to avoid noise in diffs.
-- Keys are written with `$schema` first, then `id`, `type`, `kind`, `name`, then alphabetically. The `$schema` value points at the schema in `.drift/schema/`; keep it, editors use it for completion and validation.
-- Clips inside a track file are sorted by `timelineStartUs`.
-- A sidecar and the clip's own keys are the same keys: if `sidecars/<clipId>/effects.json` exists, its `effects` replace the clip's. You may also put them inline in the track file; the editor moves them out again when they are big.
+- Keys are written with `$schema`, `$type`, `$version` first, then `id`, `type`, `kind`, `name`, then alphabetically. The `$schema` value points at the schema in `.drift/schema/`; keep it, editors use it for completion and validation. `$type` and `$version` say what the file is and in which version; leave them out of files you write by hand, the path says the type and the version is then the current one.
+- Clips inside `track.json` are sorted by `timelineStartUs`.
+- A clip's keys can be in either place: in the clip in `track.json`, or in the feature file they belong to as `{"clips": {"<clipId>": {"opacity": ...}}}`. Write a clip by hand in one place; the editor moves feature keys to their files on its next save. The same key in both places is an error. A clip is only in a feature's file when it differs from a new clip there; the schema of each feature file lists its keys.
+- Files the editor does not know stay as they are. A file saved by a newer Drift is kept too, but this Drift works without what is in it.
 - Media paths inside the project folder are relative to it (`"path": "media/intro.mp4"`); anything else is absolute.
 - Omitted keys take their defaults, so a hand-written clip needs only the keys that matter (see [a clip](#a-clip)).
 - Never edit anything under `.drift/` by hand.
@@ -50,15 +55,15 @@ Files are read in name order where order matters (tracks), and the order of asse
 - `timelineStartUs` and `timelineDurationUs` place a clip on the timeline. `srcInUs` and `srcOutUs` choose the part of the source media it plays.
 - Keyframe `timeUs` is measured from the start of the clip, not the timeline.
 - Positions and sizes are project pixels with the origin at the canvas centre of the clip's frame (`positionX`/`positionY` are the clip's centre, `scaleX`/`scaleY` its width and height in pixels, `rotation` in degrees).
-- Ids are free-form strings, unique within their kind: asset ids across `assets/`, track ids across all track files, clip ids across all tracks and sequences. Make them readable (`intro-title`, `bg-music`); a UUID also works. Clips refer to assets by `assetId`, adjustment clips to their clip by `linkedClipId`, composite clips to sequences by `sequenceId`.
+- Ids are free-form strings, unique within their kind: asset ids across `assets/`, track ids across all tracks, clip ids across all tracks and sequences. Make them readable (`intro-title`, `bg-music`); a UUID also works. Clips refer to assets by `assetId`, adjustment clips to their clip by `linkedClipId`, composite clips to sequences by `sequenceId`.
 
 ## A clip
 
-A title card on a text track, hand-written:
+A title card on a text track, hand-written as `timeline/tracks/02-text-titles/track.json`:
 
 ```json
 {
-  "$schema": "../../.drift/schema/track.schema.json",
+  "$schema": "../../../.drift/schema/track.schema.json",
   "id": "t-titles",
   "type": "text",
   "name": "Titles",
@@ -93,7 +98,7 @@ Effects are `{"catalogId": "adjust.contrast", "parameters": {"contrast": 1.2}}` 
 
 `.drift/schema/*.schema.json` are JSON Schemas (draft 2020-12), generated from the same description the editor reads the files with. Any JSON language server gives completion and validation through the `$schema` key.
 
-`drift lint <folder>` prints `file:line:col: severity: message`, one per line, and exits 1 if there is an error. The MCP tool `project_lint` returns the same. It checks what a schema cannot: unknown asset, track and clip ids, duplicate ids, clips overlapping on a track, keyframes outside their clip, unknown effects and parameters, sidecars that belong to no clip, missing media, and errors in scripts.
+`drift lint <folder>` prints `file:line:col: severity: message`, one per line, and exits 1 if there is an error. The MCP tool `project_lint` returns the same. It checks what a schema cannot: unknown asset, track and clip ids, duplicate ids, clips overlapping on a track, keyframes outside their clip, unknown effects and parameters, feature entries that belong to no clip, missing media, and errors in scripts.
 
 `drift --lsp` is a small language server (stdio) that adds those diagnostics and hover text for every key. Point your editor's LSP client at it for `*.json` in the folder, next to a JSON language server.
 

@@ -21,6 +21,7 @@
 #include "ui/timeline/ClipThumbnailStore.h"
 
 #include "ui/timeline/TimelineCursors.h"
+#include "core/storage/StorageManager.h"
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QScopedValueRollback>
@@ -1040,11 +1041,11 @@ void AppController::removeBookmarkNearPlayhead()
 // save bundles them and a cache sweep can't delete the file a saved clip points at.
 QString AppController::projectMediaDir(const QString &projectId)
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = drift::storage::dir(drift::storage::Location::Projects);
     const QString key = drift::projectPathKey(projectId);
     if (base.isEmpty() || key.isEmpty())
         return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("projects/%1/media").arg(key));
+    const QString dir = QDir(base).filePath(QStringLiteral("%1/media").arg(key));
     return QDir().mkpath(dir) ? dir : QString();
 }
 

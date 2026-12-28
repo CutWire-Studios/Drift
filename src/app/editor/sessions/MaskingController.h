@@ -288,7 +288,7 @@ public:
     // matte and saves it. `erase` true removes coverage (right-button strokes pass true regardless of
     // brushErase). Target kind must be "clip" (a media clip); otherwise no-op.
     // If the currently SELECTED clip is a Mask adjustment pinned to this clip whose mask isMedia() and
-    // whose mediaPath ends with ".png" and lies inside matteCacheDir(), the stroke paints into that
+    // whose mediaPath ends with ".png" and lies inside Location::Mattes, the stroke paints into that
     // mask (its image is the starting point). Otherwise the first stroke creates a new mask:
     // fullFrameMediaMask(newPath), name tr("Brush"), added with addLinkedMask, and the new
     // adjustment gets selected. Updating an existing brush mask sets its mediaPath to the new file.

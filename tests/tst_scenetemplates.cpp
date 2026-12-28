@@ -1,3 +1,4 @@
+#include "core/project/parts/SaveParts.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
@@ -338,7 +339,7 @@ void TestSceneTemplates::projectOpensWithoutTheTemplate()
         QVERIFY(addTemplate(&app.state, kGraph).ok);
         drift::bundle::WriteRequest request;
         request.projectId = app.state.project()->id();
-        request.document = QJsonDocument(app.state.project()->toJson()).toJson(QJsonDocument::Compact);
+        request.parts = drift::parts::writeParts(*app.state.project(), {});
         request.media = drift::bundle::collectMedia(*app.state.project(), false, app.state.projectFile()->packagesRoot());
         QVERIFY(drift::bundle::write(path, request, {}).has_value());
     }

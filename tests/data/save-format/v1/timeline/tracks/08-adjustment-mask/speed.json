@@ -1,0 +1,14 @@
+{
+  "$type": "speed",
+  "$version": 1,
+  "clips": {
+    "c-mask": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    }
+  }
+}

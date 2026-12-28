@@ -20,6 +20,7 @@
 #include "core/project/sources/PdfSource.h"
 #include "core/project/sources/VectorSource.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QMap>
 #include <QPointF>
@@ -331,6 +332,10 @@ struct Clip
     KeyframeTrack<double> volume;
     QList<Effect> effects;
     QList<Effect> audioEffects; // libavfilter chains applied to this clip's audio in the mixer
+    // A placeholder for a clip of a type (or adjustment kind) this build does not know: the clip's JSON
+    // as its file has it, written back on save. `type` is then only one its track accepts; the clip is
+    // disabled, and locked through generatedBy. Empty for every other clip.
+    QJsonObject unsupported;
 
     TimeUs timelineEnd() const { return timelineStart + timelineDuration; }
 

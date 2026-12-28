@@ -72,6 +72,11 @@ struct QuitInstanceArgs
     std::optional<bool> discard;
 };
 
+struct ClearStorageArgs
+{
+    std::vector<QString> categories;
+};
+
 struct SetPerformanceArgs
 {
     std::optional<int> frame_cache_mib;
@@ -93,6 +98,17 @@ struct SaveProjectArgs
 {
     std::optional<QString> path;
     std::optional<bool> saveAs;
+};
+
+struct SaveProjectAsFolderArgs
+{
+    QString parent;
+    QString name;
+};
+
+struct RestoreProjectBackupArgs
+{
+    QString id;
 };
 
 struct ExportVideoArgs

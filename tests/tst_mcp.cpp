@@ -11,10 +11,12 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
+#include "engine/project/ProjectBundle.h"
+#include "core/project/parts/SaveParts.h"
 #include <QUuid>
 #include "core/project/Transcript.h"
 #include "app/online/CloudProviders.h"
@@ -305,6 +307,7 @@ private slots:
     void projectSetupAnswersLayoutChooser();
     void newProjectWithCanvas();
     void closeProjectShowsStartScreen();
+    void projectFolderAndBackupOps();
     void captureDoesNotInsertClip();
     void framesUniformReturnsN();
     void framesChangesDedupesFourShotClip();
@@ -426,7 +429,7 @@ private slots:
     void setTrackSolo();
     void historyEntriesHaveHashes();
     void undoToByHash();
-    void snapshotFileHashMatchesHistory();
+    void snapshotsOutliveTheStack();
     void linearHistoryDropsRedo();
     void updateBookmarkKeepsTimeWhenAtOmitted();
     void setMaskRoundTripsFreeformPoints();
@@ -457,6 +460,7 @@ private slots:
     void rebakeAllStaleQueuesNothingWhileBusy();
     void proxyLocationPreference();
     void performanceSettingsRoundTrip();
+    void audioScrubbingPreferencePersists();
     void getPerformanceReplyShape();
     void binFolderOps();
     void removeAssetRefusesLockedTimeline();
@@ -560,8 +564,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops and the scene template ops.
-    QVERIFY2(compactSize < 31800, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops.
+    QVERIFY2(compactSize < 31900, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15200, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe and scene template ops
@@ -4510,14 +4514,14 @@ void McpTest::sessionRecordReportsProjectLoad()
     QVERIFY(!record.loading);
     QVERIFY(!record.hasLoaded);
 
-    const QString broken = dir.filePath(QStringLiteral("broken.json"));
+    const QString broken = dir.filePath(QStringLiteral("broken.drift"));
     {
         QFile file(broken);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("{ not json");
     }
     QSignalSpy finished(state.projectFile(), &ProjectFileController::projectLoadFinished);
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(broken));
+    state.projectFile()->loadProject(QUrl::fromLocalFile(broken));
     QVERIFY(drift::mcp::listSessions().value(0).loading);
     QVERIFY(finished.wait(10000));
 
@@ -6655,6 +6659,53 @@ void McpTest::closeProjectShowsStartScreen()
                 .value(QStringLiteral("ok")).toBool());
     QCOMPARE(startScreen.count(), 4);
     QCOMPARE(startScreen.at(3).at(0).toBool(), false);
+}
+
+void McpTest::projectFolderAndBackupOps()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto testMode = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QLatin1String(op), args);
+    };
+    const auto succeeded = [](const QJsonObject &reply) { return reply.value(QStringLiteral("ok")).toBool(); };
+    const auto backups = [&] { return call("list_project_backups").value(QStringLiteral("backups")).toArray(); };
+
+    const QString path = dir.filePath(QStringLiteral("versions.drift"));
+    state.addBookmark(1.0, QStringLiteral("One"));
+    QVERIFY(succeeded(call("save_project", {{QStringLiteral("path"), path}})));
+    state.addBookmark(2.0, QStringLiteral("Two"));
+    QVERIFY(succeeded(call("save_project")));
+    QCOMPARE(backups().size(), 2);
+    const QString oldest = backups().last().toObject().value(QStringLiteral("id")).toString();
+
+    QCOMPARE(call("restore_project_backup", {{QStringLiteral("id"), QStringLiteral("nope")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(call("restore_project_backup").value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(state.bookmarks().size(), 2);
+
+    const QJsonObject restored = call("restore_project_backup", {{QStringLiteral("id"), oldest}});
+    QVERIFY2(succeeded(restored), qPrintable(QJsonDocument(restored).toJson()));
+    QVERIFY(!restored.contains(QStringLiteral("loadReport")));
+    QCOMPARE(state.bookmarks().size(), 1);
+    QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
+    QVERIFY(state.projectFile()->hasUnsavedChanges());
+
+    const QJsonObject args{{QStringLiteral("parent"), dir.path()}, {QStringLiteral("name"), QStringLiteral("cut")}};
+    const QJsonObject saved = call("save_project_as_folder", args);
+    QVERIFY2(succeeded(saved), qPrintable(QJsonDocument(saved).toJson()));
+    const QString folder = dir.filePath(QStringLiteral("cut.driftproj"));
+    QCOMPARE(saved.value(QStringLiteral("path")).toString(), folder);
+    QCOMPARE(state.projectFile()->currentProjectPath(), folder);
+    QCOMPARE(call("save_project_as_folder", args).value(QStringLiteral("error")).toString(),
+             QStringLiteral("save_failed"));
+    QCOMPARE(call("save_project_as_folder", {{QStringLiteral("parent"), dir.path()}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 }
 
 void McpTest::captureDoesNotInsertClip()
@@ -11121,7 +11172,7 @@ void McpTest::undoToByHash()
     QCOMPARE(dispatcher.inspect({}).value(QStringLiteral("clips")).toInt(), 1);
 }
 
-void McpTest::snapshotFileHashMatchesHistory()
+void McpTest::snapshotsOutliveTheStack()
 {
     QStandardPaths::setTestModeEnabled(true);
     const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
@@ -11148,15 +11199,56 @@ void McpTest::snapshotFileHashMatchesHistory()
     const QString path = snap.value(QStringLiteral("path")).toString();
     QVERIFY(QFile::exists(path));
 
-    QFile file(path);
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const QByteArray json = file.readAll();
-    QCOMPARE(QString::fromLatin1(QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex()),
-             hash);
+    QCOMPARE(QFileInfo(path).fileName(), hash + QStringLiteral(".drift"));
+    QCOMPARE(snap.value(QStringLiteral("bytes")).toInteger(), QFileInfo(path).size());
+    const auto saved = drift::bundle::readProject(path);
+    QVERIFY2(saved.has_value(), qPrintable(saved.error_or(QString())));
+    QCOMPARE(saved->project.contentHash(), hash);
 
     const QJsonObject listed = dispatcher.applyOne(QStringLiteral("list_snapshots"), {});
     QVERIFY(listed.value(QStringLiteral("ok")).toBool());
     QVERIFY(listed.value(QStringLiteral("n")).toInt() >= 1);
+
+    // Once the state is off the stack, the file is what diff and restore_snapshot read.
+    const QByteArray project = state.project()->toCompactJson();
+    const auto addAnotherAndForget = [&] {
+        return dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Later")},
+                                                                {QStringLiteral("at"), 5.0}})
+                   .value(QStringLiteral("ok")).toBool()
+            && dispatcher.applyOne(QStringLiteral("clear_history"), {}).value(QStringLiteral("ok")).toBool();
+    };
+    const auto checkRestores = [&] {
+        const QJsonObject diff = dispatcher.applyOne(QStringLiteral("diff"), {{QStringLiteral("from"), hash}});
+        QVERIFY2(diff.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(diff).toJson()));
+        QCOMPARE(diff.value(QStringLiteral("same")).toBool(), false);
+        const QJsonObject restored =
+            dispatcher.applyOne(QStringLiteral("restore_snapshot"), {{QStringLiteral("hash"), hash.left(12)}});
+        QVERIFY2(restored.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(restored).toJson()));
+        QCOMPARE(restored.value(QStringLiteral("hash")).toString(), hash);
+        QCOMPARE(restored.value(QStringLiteral("reset")).toBool(), true);
+        QCOMPARE(state.project()->toCompactJson(), project);
+    };
+    QVERIFY(addAnotherAndForget());
+    checkRestores();
+    if (QTest::currentTestFailed())
+        return;
+
+    // One an earlier Drift wrote: the bare project object, named by the hash of its bytes.
+    QVERIFY(QFile::remove(path));
+    const QString old = QFileInfo(path).absolutePath() + QLatin1Char('/') + hash + QStringLiteral(".json");
+    QFile oldFile(old);
+    QVERIFY(oldFile.open(QIODevice::WriteOnly) && oldFile.write(project) == project.size());
+    oldFile.close();
+    QVERIFY(addAnotherAndForget());
+    checkRestores();
+    if (QTest::currentTestFailed())
+        return;
+
+    // Taking it again replaces the old file.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("take_snapshot"), {}).value(QStringLiteral("ok")).toBool());
+    QVERIFY(QFile::exists(path));
+    QVERIFY(!QFile::exists(old));
+    QVERIFY(QFile::remove(path));
 }
 
 void McpTest::linearHistoryDropsRedo()
@@ -18179,9 +18271,9 @@ void McpTest::bakeOpsListDeleteAndRefuse()
     const QString app = QCoreApplication::applicationName();
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-    // cacheRoot() is fixed once per process: always remove the file.
+    // the cache root is fixed once per process: always remove the file.
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(path);
         QCoreApplication::setOrganizationName(org);
@@ -18305,7 +18397,7 @@ void McpTest::bakeRangeBakesAndGoesStale()
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(path);
         QCoreApplication::setOrganizationName(org);
@@ -18395,7 +18487,7 @@ void McpTest::bakeWorkAreaRefusedInCompositeTab()
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
     const QString projectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString bakeFile = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(projectId));
+    const QString bakeFile = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(projectId));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(bakeFile);
         QCoreApplication::setOrganizationName(org);
@@ -18435,7 +18527,7 @@ void McpTest::bakeWorkAreaRefusedInCompositeTab()
 
 namespace {
 
-// Test mode + a throwaway org/app so cacheRoot() lands in a test location; restored on scope exit.
+// Test mode + a throwaway org/app so the cache root lands in a test location; restored on scope exit.
 struct BakeTestEnv
 {
     QString org = QCoreApplication::organizationName();
@@ -18447,7 +18539,7 @@ struct BakeTestEnv
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
         QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-        path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+        path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     }
     ~BakeTestEnv()
     {
@@ -18556,7 +18648,7 @@ void McpTest::bakeStaleBadgeFollowsSourcesAndSetup()
     // Project setup and background go through the edit path and re-check by themselves.
     // A second project id binds a fresh bake file (the first one is still bound to the old id).
     const QString secondId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString secondPath = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(secondId));
+    const QString secondPath = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(secondId));
     const auto removeSecond = qScopeGuard([&] { QFile::remove(secondPath); });
     state.project()->setId(secondId);
     QVERIFY(!writeBake(secondPath, *state.project(), 0, fps).isEmpty());
@@ -18668,9 +18760,9 @@ void McpTest::exportVideoRendersStaleBakesLive()
     const QString app = QCoreApplication::applicationName();
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-    // cacheRoot() is fixed once per process: always remove the file.
+    // the cache root is fixed once per process: always remove the file.
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString bakePath = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString bakePath = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(bakePath);
         QSettings().remove(QStringLiteral("export-agent"));
@@ -18887,6 +18979,47 @@ void McpTest::performanceSettingsRoundTrip()
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("read_ahead_ms")).toInt(), drift::tuning::Defaults::readAheadMs);
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("reader_history_mib")).toInt(), 64);
     QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("set_performance")));
+}
+
+void McpTest::audioScrubbingPreferencePersists()
+{
+    // A global setting: a throwaway profile, as in performanceSettingsRoundTrip.
+    QStandardPaths::setTestModeEnabled(true);
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpScrubTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftMcpScrubTest"));
+    QSettings().clear();
+    const auto restore = qScopeGuard([&] {
+        QSettings().clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    const QString key = QStringLiteral("audioScrubbing");
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        drift::mcp::McpDispatcher dispatcher(&state);
+        QVERIFY(!state.playback()->audioScrubbing());
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("get_ui_preferences"), {}).value(key), QJsonValue(false));
+
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("set_ui_preferences"), {{key, QStringLiteral("loud")}})
+                     .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(!state.playback()->audioScrubbing());
+
+        QSignalSpy changed(state.playback(), &PlaybackEngine::audioScrubbingChanged);
+        const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_ui_preferences"), {{key, true}});
+        QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(dump(r)));
+        QCOMPARE(r.value(key), QJsonValue(true));
+        QVERIFY(state.playback()->audioScrubbing());
+        QCOMPARE(changed.count(), 1);
+    }
+    AssetLibrary library;
+    AppController state(&library);
+    QVERIFY(state.playback()->audioScrubbing());
+    state.playback()->setAudioScrubbing(false);
+    QVERIFY(!QSettings().value(QStringLiteral("preview/audioScrubbing"), true).toBool());
 }
 
 // get_performance's top level is read by agents as-is: the key set, the value types and the

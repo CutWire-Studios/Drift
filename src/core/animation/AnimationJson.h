@@ -93,6 +93,17 @@ inline void rejectRead(glz::context &ctx, const char *message, const QString &de
     ctx.custom_error_message = message;
 }
 
+// While one is alive, nested values on this thread are read tolerantly too. readTolerant only reaches
+// what Glaze parses itself, not the values that readNested parses again. For save parts of a newer Drift.
+inline thread_local bool tolerantNested = false;
+
+struct TolerantScope
+{
+    TolerantScope() { tolerantNested = true; }
+    ~TolerantScope() { tolerantNested = false; }
+    Q_DISABLE_COPY_MOVE(TolerantScope)
+};
+
 template <class T>
 bool readNested(T &dest, const Generic &in, glz::context &ctx, const char *message, bool tolerant)
 {
@@ -101,7 +112,7 @@ bool readNested(T &dest, const Generic &in, glz::context &ctx, const char *messa
         return false;
     }
     const QByteArray bytes = writeGeneric(in);
-    Expected<T> value = tolerant ? readTolerant<T>(bytes) : read<T>(bytes);
+    Expected<T> value = tolerant || tolerantNested ? readTolerant<T>(bytes) : read<T>(bytes);
     if (!value) {
         rejectRead(ctx, message, value.error());
         return false;
@@ -308,8 +319,10 @@ struct glz::meta<drift::FadeShape>
             for (const drift::json::wire::FadePointJson &p : array)
                 points.append(QPointF(p.t, p.g));
             shape = drift::FadeShape{};
-            // Called even for an empty array, which becomes the default diagonal, as it always has.
-            shape.setPoints(points);
+            // An empty array stays the unset shape: it evaluates like the diagonal, and what was written
+            // is what is written again.
+            if (!points.isEmpty())
+                shape.setPoints(points);
             if (handles && handles->c1 && handles->c2)
                 shape.setHandles(*handles->c1, *handles->c2);
         },

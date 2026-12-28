@@ -1,0 +1,22 @@
+{
+  "$type": "asset",
+  "$version": 1,
+  "id": "asset-b",
+  "kind": "audio",
+  "name": "Song",
+  "channels": 0,
+  "codecName": "",
+  "duration": "",
+  "durationUs": 0,
+  "filmstripPath": "",
+  "fps": 0,
+  "height": 0,
+  "path": "/m/b.wav",
+  "rotationDegrees": 0,
+  "rotationOverride": -1,
+  "sampleRate": 0,
+  "thumbnailPath": "",
+  "trimInUs": 0,
+  "trimOutUs": -1,
+  "width": 0
+}

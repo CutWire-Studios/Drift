@@ -1,4 +1,5 @@
 #include "app/jobs/audio/DenoiseController.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "engine/encode/writers/AudioFileWriter.h"
@@ -122,8 +123,8 @@ void DenoiseController::preview(int trackIndex, int clipIndex, double atSeconds)
     emit runningChanged();
 
     const QString path = clip.path;
-    const QString cleanPath = drift::newDenoisePath(QStringLiteral("-preview"));
-    const QString origPath = drift::newDenoisePath(QStringLiteral("-original"));
+    const QString cleanPath = drift::storage::newFile(drift::storage::Location::Denoised, {}, QStringLiteral("-preview.flac"));
+    const QString origPath = drift::storage::newFile(drift::storage::Location::Denoised, {}, QStringLiteral("-original.flac"));
     if (cleanPath.isEmpty() || origPath.isEmpty()) {
         m_running = false;
         emit runningChanged();
@@ -203,7 +204,7 @@ void DenoiseController::apply(int trackIndex, int clipIndex)
     // Resolved by id at the end rather than by index: the timeline can be edited while the job
     // runs, and a stale index would attach the audio to the wrong clip.
     const QString clipId = clip.id;
-    const QString outPath = drift::newDenoisePath();
+    const QString outPath = drift::storage::newFile(drift::storage::Location::Denoised, {}, QStringLiteral(".flac"));
     if (outPath.isEmpty()) {
         m_running = false;
         emit runningChanged();

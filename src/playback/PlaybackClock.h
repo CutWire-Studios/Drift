@@ -41,6 +41,8 @@ public:
 
     // Playback side: the position currently audible, wall-interpolated between
     // sink updates for smoothness. This is the timeline's visible playhead.
+    // playedUs is negative while the sink still plays what was queued ahead of
+    // this stream, which holds the playhead at the start until it is audible.
     void syncPlaybackUs(drift::TimeUs playedUs) { syncPlaybackUsAt(playedUs, nowNs()); }
     drift::TimeUs currentTimeUs() const { return currentTimeUsAt(nowNs()); }
     // Same as above with the steady-clock time supplied, so the grace and interpolation maths can

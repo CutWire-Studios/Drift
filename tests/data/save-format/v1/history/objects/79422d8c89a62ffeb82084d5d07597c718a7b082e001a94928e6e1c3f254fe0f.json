@@ -1,0 +1,24 @@
+{
+  "$type": "fades",
+  "$version": 1,
+  "clips": {
+    "c-subtitle": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    }
+  }
+}

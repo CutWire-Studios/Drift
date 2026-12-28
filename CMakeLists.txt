@@ -617,6 +617,8 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/base/Expected.h
     src/core/base/Json.h
     src/core/base/Json.cpp
+    src/core/storage/StorageManager.h
+    src/core/storage/StorageManager.cpp
     src/core/animation/SpeedCurve.h
     src/core/animation/SpeedCurve.cpp
     src/core/animation/FadeShape.h
@@ -645,13 +647,24 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/project/GuideSet.h
     src/core/project/folder/ProjectFolder.h
     src/core/project/folder/ProjectFolder.cpp
-    src/core/project/folder/ProjectFormat.h
+    src/core/project/folder/OldFolderLayout.h
+    src/core/project/folder/OldFolderLayout.cpp
     src/core/project/folder/ProjectSchema.h
     src/core/project/folder/ProjectSchema.cpp
     src/core/project/folder/ProjectLint.h
     src/core/project/folder/ProjectLint.cpp
     src/core/project/folder/ProjectData.h
     src/core/project/folder/ProjectData.cpp
+    src/core/project/parts/PartTypes.h
+    src/core/project/parts/PartTypes.cpp
+    src/core/project/parts/PartValues.h
+    src/core/project/parts/PartValues.cpp
+    src/core/project/parts/PartDocument.h
+    src/core/project/parts/PartDocument.cpp
+    src/core/project/parts/SaveParts.h
+    src/core/project/parts/SaveParts.cpp
+    src/core/project/parts/Manifest.h
+    src/core/project/parts/Manifest.cpp
     src/core/project/GuideSet.cpp
     src/core/interchange/subtitles/SubtitleParse.h
     src/core/interchange/subtitles/SrtIO.h
@@ -1833,8 +1846,17 @@ target_sources(driftapp PRIVATE
     src/app/editor/InterchangeController.cpp
     src/app/editor/ProjectFileController.h
     src/app/editor/ProjectFileController.cpp
+    src/app/editor/ProjectLiveness.h
+    src/app/editor/ProjectLiveness.cpp
+    src/app/editor/StorageController.h
+    src/app/editor/StorageController.cpp
+    src/app/editor/StorageValues.h
     src/app/editor/ProjectPackages.h
     src/app/editor/ProjectPackages.cpp
+    src/app/editor/RecoveryStore.h
+    src/app/editor/RecoveryStore.cpp
+    src/app/editor/BackupStore.h
+    src/app/editor/BackupStore.cpp
     src/app/editor/ProjectFolderController.h
     src/app/editor/ProjectFolderController.cpp
     src/app/bin/AssetPreviewController.h
@@ -1946,6 +1968,8 @@ target_sources(driftapp PRIVATE
     src/playback/PlaybackClock.cpp
     src/playback/AudioOutputChannel.h
     src/playback/AudioOutputChannel.cpp
+    src/playback/AudioScrubGrain.h
+    src/playback/AudioScrubGrain.cpp
     src/playback/preview/ClipPreviewPlayer.h
     src/playback/preview/ClipPreviewPlayer.cpp
     src/playback/preview/PreviewMediaEngine.h
@@ -3421,6 +3445,8 @@ qt_add_qml_module(drift
         src/qml/components/dialogs/SubtitleProgressDialog.qml
         src/qml/components/shell/CircularProgress.qml
         src/qml/components/dialogs/RecoveryDialog.qml
+        src/qml/components/dialogs/RestoreVersionDialog.qml
+        src/qml/components/dialogs/LoadReportDialog.qml
         src/qml/components/dialogs/UnsavedChangesDialog.qml
         src/qml/components/dialogs/PasteAttributesVideoSection.qml
         src/qml/components/dialogs/PasteAttributesTransitionsSection.qml
@@ -3483,6 +3509,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/SettingsNotificationsPage.qml
         src/qml/components/shell/SettingsPersonalizePage.qml
         src/qml/components/shell/SettingsStoragePage.qml
+        src/qml/components/shell/StorageUsageView.qml
         src/qml/components/shell/SettingsSurfacesPage.qml
         src/qml/components/shell/SurfaceDeviceBindings.qml
         src/qml/components/shell/SettingsPage.qml
@@ -3922,6 +3949,8 @@ if(Qt6LinguistTools_FOUND)
             src/engine/face/props/FacePropImport.cpp
             src/engine/packages/assets/StickerPackImport.cpp
             src/core/project/Project.cpp
+            src/core/project/parts/Manifest.cpp
+            src/core/project/parts/SaveParts.cpp
             src/core/project/Transcript.cpp
             src/core/project/GuideSet.cpp
             src/core/interchange/subtitles/SrtIO.cpp

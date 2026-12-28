@@ -13,7 +13,7 @@
     <exclude domain="file" path="cache" />
     <exclude domain="file" path="emoji" />
     <!-- The two directories that actually blow the quota. `imports` is a byte-for-byte copy of
-         every media file ever picked through SAF (AssetLibrary::importsDir) and `projects` holds
+         every media file ever picked through SAF (Location::Imports in StorageManager.cpp) and `projects` holds
          media unpacked out of .drift bundles (AppController::sweepExtractionDirs, which already
          deletes it when no recent project needs it). Neither is authoritative: the .drift file
          lives in a user-chosen SAF location outside app data, and restoreMissingSources()

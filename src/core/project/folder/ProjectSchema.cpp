@@ -3,7 +3,7 @@
 #include "core/base/Json.h"
 #include "core/project/ProjectJson.h"
 #include "core/project/SaveFileJson.h"
-#include "core/project/folder/ProjectFormat.h"
+#include "core/project/parts/PartTypes.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -48,6 +48,12 @@ struct MarkersFile
     QList<Bookmark> markers;
 };
 
+struct RhythmFile
+{
+    QString beatSourceClipId;
+    decltype(ProjectDoc::rhythm) maps;
+};
+
 } // namespace drift::projdir
 
 template <>
@@ -85,6 +91,13 @@ struct glz::meta<drift::projdir::MarkersFile>
 {
     using T = drift::projdir::MarkersFile;
     static constexpr auto value = glz::object("markers", &T::markers);
+};
+
+template <>
+struct glz::meta<drift::projdir::RhythmFile>
+{
+    using T = drift::projdir::RhythmFile;
+    static constexpr auto value = glz::object("beatSourceClipId", &T::beatSourceClipId, "maps", &T::maps);
 };
 
 namespace drift::projdir {
@@ -157,7 +170,7 @@ QStringList mediaKinds()
 QList<FieldDesc> clipFields()
 {
     return {
-        req(f("id", "string", "Unique clip id. Ids are referenced by links, sidecars and scripts; never reuse one.")),
+        req(f("id", "string", "Unique clip id. Ids are referenced by links, feature files and scripts; never reuse one.")),
         e("type", clipTypes(), "What the clip is. Decides which other keys matter."),
         f("assetId", "string", "Id of the asset in assets/ this clip plays. Empty for text, shapes and adjustments."),
         f("name", "string", "Display name."),
@@ -270,7 +283,6 @@ QList<FieldDesc> clipFields()
         f("sourceFrameAngle", "number", "Rotation of the source crop."),
         f("motionTrackers", "array", "Motion trackers on this clip.", "object"),
         f("generatedBy", "string", "Script that produced this clip (scripts/x.lua). Such clips are locked in the editor and replaced when the script runs again; remove the key to take the clip over."),
-        f("sidecars", "array", "Groups of this clip's keys stored in sidecars/<id>/. Written by the editor.", "string"),
     };
 }
 
@@ -281,7 +293,6 @@ QList<KindDesc> build()
     kinds.append({QStringLiteral("project"), QStringLiteral("Drift project"),
                   QStringLiteral("project.json: canvas, frame rate and project info."),
                   {
-                      req(f("version", "integer", "Project format version; the editor refuses newer ones.")),
                       f("projectName", "string", "Project title."),
                       f("id", "string", "Stable project id; names the project's cache folders."),
                       f("author", "string", "Author."),
@@ -317,6 +328,13 @@ QList<KindDesc> build()
                       f("enabled", "boolean", "Guides are visible."),
                       f("active", "array", "Ids of the active guide sets.", "string"),
                       f("sets", "array", "Custom guide sets.", "object"),
+                  }});
+
+    kinds.append({QStringLiteral("rhythm"), QStringLiteral("Rhythm"),
+                  QStringLiteral("rhythm.json: beat maps of the clips that were analysed. Written by the editor."),
+                  {
+                      f("beatSourceClipId", "string", "Clip whose beats the timeline shows."),
+                      f("maps", "array", "Beat maps, one per clip.", "object"),
                   }});
 
     kinds.append({QStringLiteral("asset"), QStringLiteral("Media asset"),
@@ -372,10 +390,10 @@ QList<KindDesc> build()
                   }});
 
     kinds.append({QStringLiteral("clip"), QStringLiteral("Clip"),
-                  QStringLiteral("One entry of a track's clips array."), clipFields()});
+                  QStringLiteral("One entry of a track's clips array. Any key can also be in its feature file beside track.json, but not in both."), clipFields()});
 
     kinds.append({QStringLiteral("track"), QStringLiteral("Track"),
-                  QStringLiteral("timeline/tracks/NN-<type>-<name>.json: track settings and its clips, sorted by start. Files are read in NN order; the first is the bottom track."),
+                  QStringLiteral("timeline/tracks/NN-<type>-<name>/track.json: track settings and its clips, sorted by start. Track folders are read in NN order; the first is the bottom track."),
                   {
                       req(f("id", "string", "Unique track id.")),
                       e("type", trackTypes(), "Track type."),
@@ -405,16 +423,13 @@ QList<KindDesc> build()
                   QStringLiteral("sequences/<slug>/sequence.json: a nested timeline played by composite clips; its tracks are in the tracks/ folder beside it."),
                   {req(f("id", "string", "Sequence id; composite clips and assets refer to it with sequenceId."))}});
 
-    for (const SidecarGroup &group : sidecarGroups()) {
+    for (const parts::ClipFeature &feature : parts::clipFeatures()) {
         KindDesc kind;
-        kind.kind = QStringLiteral("sidecar.") + group.name;
-        kind.title = QStringLiteral("Clip %1").arg(group.name);
-        kind.doc = QStringLiteral("sidecars/<clipId>/%1.json: keys moved out of the clip because they are large. Same meaning as in the clip.")
-                       .arg(group.name);
-        for (const FieldDesc &field : clipFields()) {
-            if (group.keys.contains(field.key))
-                kind.fields.append(field);
-        }
+        kind.kind = feature.name;
+        kind.title = QStringLiteral("Clip %1").arg(feature.name);
+        kind.doc = QStringLiteral("%1.json beside track.json: these keys of the track's clips, by clip id. Same meaning as in the clip: %2.")
+                       .arg(feature.name, feature.keys.join(QStringLiteral(", ")));
+        kind.fields = {req(f("clips", "object", "Clip id to that clip's keys."))};
         kinds.append(kind);
     }
     return kinds;
@@ -457,7 +472,7 @@ void overlayDocs(QJsonObject *schema, const KindDesc &kind)
     QJsonArray required = schema->value(QStringLiteral("required")).toArray();
     for (const FieldDesc &field : kind.fields) {
         if (!properties.contains(field.key)) {
-            // Folder-only keys (sidecars, and $schema handled below) are not members of the struct.
+            // Keys the struct does not have.
             QJsonObject prop;
             if (field.type == QLatin1String("array")) {
                 prop.insert(QStringLiteral("type"), QStringLiteral("array"));
@@ -554,6 +569,10 @@ void aliasClip(QJsonObject *schema)
     QJsonObject clip = clipObject(*schema);
     if (clip.isEmpty())
         return;
+    // Only in memory and in the undo history: a placeholder's own JSON is the clip on disk.
+    QJsonObject properties = clip.value(QStringLiteral("properties")).toObject();
+    properties.remove(QStringLiteral("unsupported"));
+    clip.insert(QStringLiteral("properties"), properties);
     materialiseEnums(*schema, &clip);
     QJsonObject defs = schema->value(QStringLiteral("$defs")).toObject();
     defs.insert(QStringLiteral("clip"), clip);
@@ -599,36 +618,11 @@ const KindDesc *kindDescription(const QString &kind)
 
 QString kindForPath(const QString &relPath)
 {
-    if (relPath == QLatin1String("project.json"))
-        return QStringLiteral("project");
-    if (relPath == QLatin1String("bin.json"))
-        return QStringLiteral("bin");
-    if (relPath == QLatin1String("markers.json"))
-        return QStringLiteral("markers");
-    if (relPath == QLatin1String("guides.json"))
-        return QStringLiteral("guides");
     if (relPath == QLatin1String("template.json"))
         return QStringLiteral("template");
-    if (relPath.startsWith(QLatin1String("assets/")))
-        return QStringLiteral("asset");
-    if (relPath.startsWith(QLatin1String("transcripts/")))
-        return QStringLiteral("transcript");
-    if (relPath.startsWith(QLatin1String("timeline/tracks/")))
-        return QStringLiteral("track");
-    if (relPath.startsWith(QLatin1String("sequences/"))) {
-        if (relPath.endsWith(QLatin1String("/sequence.json")))
-            return QStringLiteral("sequence");
-        if (relPath.contains(QLatin1String("/tracks/")))
-            return QStringLiteral("track");
-    }
-    if (relPath.startsWith(QLatin1String("sidecars/"))) {
-        const QString group = relPath.section(QLatin1Char('/'), -1).section(QLatin1Char('.'), 0, 0);
-        for (const SidecarGroup &candidate : sidecarGroups()) {
-            if (candidate.name == group)
-                return QStringLiteral("sidecar.") + group;
-        }
-    }
-    return {};
+    // Not every part is in a folder: the session is only saved in a .drift.
+    const QString type = parts::partTypeForPath(relPath);
+    return kindDescription(type) ? type : QString();
 }
 
 QString schemaPath(const QString &kind)
@@ -661,20 +655,15 @@ QJsonObject schemaFor(const QString &kind)
     if (kind == QLatin1String("project")) {
         schema = glazeSchema<drift::ProjectDoc>();
         QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
-        for (const char *key : {"assets", "binFolders", "tracks", "bookmarks", "sequences", "guides"})
+        for (const char *key : {"assets", "binFolders", "tracks", "bookmarks", "sequences", "guides", "rhythm", "beatSourceClipId"})
             properties.remove(QLatin1String(key));
-        properties.insert(QStringLiteral("version"),
-                          QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
-                                      {QStringLiteral("description"),
-                                       QStringLiteral("Project format version; the editor refuses newer ones.")}});
         schema.insert(QStringLiteral("properties"), properties);
     } else if (kind == QLatin1String("asset")) {
         schema = glazeSchema<drift::MediaAsset>();
     } else if (kind == QLatin1String("track")) {
         schema = glazeSchema<drift::Track>();
         aliasClip(&schema);
-        // The folder writer adds folder-only keys (sidecars) to each clip, which glaze's closed
-        // inline clip schema rejects. Validate clips against the documented clip instead.
+        // The docs of the clip keys go where an editor looks for them.
         QJsonObject defs = schema.value(QStringLiteral("$defs")).toObject();
         QJsonObject clip = defs.value(QStringLiteral("clip")).toObject();
         overlayDocs(&clip, *kindDescription(QStringLiteral("clip")));
@@ -691,6 +680,8 @@ QJsonObject schemaFor(const QString &kind)
         schema = glazeSchema<BinFile>();
     } else if (kind == QLatin1String("markers")) {
         schema = glazeSchema<MarkersFile>();
+    } else if (kind == QLatin1String("rhythm")) {
+        schema = glazeSchema<RhythmFile>();
     } else if (kind == QLatin1String("guides")) {
         schema = glazeSchema<drift::json::wire::GuidesDoc>();
     } else if (kind == QLatin1String("template")) {
@@ -699,26 +690,33 @@ QJsonObject schemaFor(const QString &kind)
         schema = glazeSchema<SequenceFile>();
     } else if (kind == QLatin1String("transcript")) {
         schema = QJsonObject{{QStringLiteral("type"), QStringLiteral("object")}};
-    } else if (kind.startsWith(QLatin1String("sidecar."))) {
-        const QString group = kind.mid(QStringLiteral("sidecar.").size());
-        const QJsonObject clip = clipSchema();
+    } else if (const parts::ClipFeature *feature = parts::findClipFeature(kind)) {
+        QJsonObject clip = clipSchema();
+        overlayDocs(&clip, *kindDescription(QStringLiteral("clip")));
         const QJsonObject clipProps = clip.value(QStringLiteral("properties")).toObject();
         QJsonObject properties;
-        for (const SidecarGroup &candidate : sidecarGroups()) {
-            if (candidate.name != group)
-                continue;
-            for (const QString &key : candidate.keys) {
-                if (clipProps.contains(key))
-                    properties.insert(key, clipProps.value(key));
-            }
-        }
-        schema = QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
-                             {QStringLiteral("properties"), properties},
-                             {QStringLiteral("$defs"), clip.value(QStringLiteral("$defs"))}};
+        for (const QString &key : feature->keys)
+            properties.insert(key, clipProps.value(key));
+        const QJsonObject entry{{QStringLiteral("type"), QStringLiteral("object")},
+                                {QStringLiteral("properties"), properties},
+                                {QStringLiteral("additionalProperties"), false}};
+        schema = QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("object")},
+            {QStringLiteral("properties"),
+             QJsonObject{{QStringLiteral("clips"), QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
+                                                               {QStringLiteral("additionalProperties"), entry}}}}},
+            {QStringLiteral("$defs"), clip.value(QStringLiteral("$defs"))}};
     }
 
     if (kind != QLatin1String("transcript"))
         overlayDocs(&schema, *desc);
+    if (parts::findPartType(parts::partTable(), kind) && kind != QLatin1String("transcript")) {
+        QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
+        properties.insert(QStringLiteral("$type"), QJsonObject{{QStringLiteral("const"), kind}});
+        for (const char *key : {"$version", "$minReader"})
+            properties.insert(QLatin1String(key), QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")}});
+        schema.insert(QStringLiteral("properties"), properties);
+    }
     finish(&schema, *desc);
     cache.insert(kind, schema);
     return schema;

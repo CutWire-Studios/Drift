@@ -10,7 +10,8 @@
 # extra libraries. They are the same set as the Android build: x264 for the exporter's default
 # H.264 preset, dav1d for software AV1 decode (FFmpeg's native av1 decoder is a hwaccel shell)
 # and vid.stab for clip stabilization. VideoToolbox gives the H.264/HEVC hardware encoders.
-# libavdevice carries only the avfoundation input device, which webcam recording reads from.
+# libavdevice carries only the avfoundation input device, which webcam recording reads from, and
+# lavfi, which the tests synthesize their clips with.
 # The exporter probes the other encoders it knows by name, so those are left out of its list.
 #
 # Usage: third_party/build-ffmpeg-macos.sh
@@ -95,7 +96,7 @@ rm -rf "$OUT"
     --enable-videotoolbox --enable-audiotoolbox \
     --extra-cflags="-I$DEPS/include" --extra-ldflags="-L$DEPS/lib" \
     --disable-doc --disable-ffplay \
-    --disable-indevs --disable-outdevs --enable-indev=avfoundation \
+    --disable-indevs --disable-outdevs --enable-indev=avfoundation --enable-indev=lavfi \
     --disable-sdl2 --disable-xlib --disable-libxcb --disable-lzma \
     --enable-avfilter --enable-swscale --enable-swresample
   make -j"$JOBS" && make install )

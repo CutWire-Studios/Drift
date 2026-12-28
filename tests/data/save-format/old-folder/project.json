@@ -1,0 +1,16 @@
+{
+  "$schema": ".drift/schema/project.schema.json",
+  "id": "11111111-2222-3333-4444-555555555555",
+  "version": 57,
+  "projectName": "Old folder",
+  "author": "",
+  "description": "",
+  "fps": 25,
+  "width": 1280,
+  "height": 720,
+  "sampleRate": 48000,
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "modifiedAt": "2026-01-02T03:04:05.000Z",
+  "workAreaInUs": -1,
+  "workAreaOutUs": -1
+}

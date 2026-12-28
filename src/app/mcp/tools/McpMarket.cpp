@@ -1,6 +1,6 @@
 #include "app/mcp/tools/McpMarket.h"
 #include "app/mcp/args/MarketArgs.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "app/mcp/ViewJson.h"
 #include "app/mcp/McpDetail.h"
 #include "app/mcp/protocol/McpJson.h"
@@ -407,14 +407,9 @@ QJsonObject installedResult(const QString &family, const MarketItem &item, const
     return out;
 }
 
-QString previewCacheDir()
-{
-    return drift::cacheRoot() + QStringLiteral("/marketplace/previews");
-}
-
 QString cachedPreview(const QString &url, QString *mime, QJsonObject *error)
 {
-    const QString dir = previewCacheDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::MarketplaceHttp) + QStringLiteral("/previews");
     const QString base = QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex());
     const QStringList hits = QDir(dir).entryList({base + QStringLiteral(".*")}, QDir::Files);
     if (!hits.isEmpty()) {

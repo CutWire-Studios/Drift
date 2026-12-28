@@ -1,0 +1,9 @@
+{
+  "$type": "session",
+  "$version": 1,
+  "allowClipOverlap": false,
+  "loopWorkArea": true,
+  "playheadUs": 1500000,
+  "rippleEnabled": false,
+  "snapEnabled": false
+}

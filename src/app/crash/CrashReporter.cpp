@@ -7,6 +7,7 @@
 #include "app/platform/CrashHandler.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/gpu/device/GpuDevice.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -43,12 +44,12 @@ constexpr int kUploadTimeoutMs = 30 * 1000;
 
 QString dataRoot()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    return drift::storage::dir(drift::storage::Location::AppLocalDataRoot);
 }
 
 QString logDir()
 {
-    return dataRoot() + QStringLiteral("/logs");
+    return drift::storage::dir(drift::storage::Location::Logs);
 }
 
 ScrubContext scrubContext()

@@ -1,4 +1,5 @@
 #include "app/jobs/vision/SegmentationController.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "app/mcp/McpDetail.h"
@@ -952,7 +953,7 @@ void SegmentationController::startCutout(int trackIndex, int clipIndex, const QL
         }
 
         if (still) {
-            QString stillPath = drift::newMattePath();
+            QString stillPath = drift::storage::newFile(drift::storage::Location::Mattes, {}, QStringLiteral(".mp4"));
             if (stillPath.isEmpty()) {
                 finish(false, tr("Could not create a cutout file"), {});
                 return;
@@ -1009,7 +1010,7 @@ void SegmentationController::startCutout(int trackIndex, int clipIndex, const QL
             return;
         }
 
-        job.mattePath = drift::newMattePath();
+        job.mattePath = drift::storage::newFile(drift::storage::Location::Mattes, {}, QStringLiteral(".mp4"));
         if (job.mattePath.isEmpty()) {
             finish(false, tr("Could not create a cutout file"), {});
             return;
@@ -1052,7 +1053,7 @@ void SegmentationController::startCutout(int trackIndex, int clipIndex, const QL
         // to the matte, except for a template cutout, which only ever consumes the coverage map —
         // writing one there would encode a whole clip for a file nothing reads.
         const bool wantFgr = mode != QLatin1String("template");
-        const QString fgrPath = wantFgr ? drift::newMattePath() : QString();
+        const QString fgrPath = wantFgr ? drift::storage::newFile(drift::storage::Location::Mattes, {}, QStringLiteral(".mp4")) : QString();
         if (wantFgr && fgrPath.isEmpty()) {
             finish(false, tr("Could not create a cutout file"), {});
             return;

@@ -5,10 +5,11 @@
 #include "app/farm/RenderTask.h"
 #include "core/base/Json.h"
 #include "core/project/Project.h"
-#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -157,9 +158,10 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
         plan.addons.append({addon.id, addon.version, addon.name});
     }
 
-    plan.projectFile = QDir(plan.workDir).filePath(QStringLiteral("project.json"));
+    plan.projectFile = QDir(plan.workDir).filePath(QStringLiteral("project.drift"));
+    const auto document = drift::bundle::writeDocument(project);
     QFile out(plan.projectFile);
-    if (!out.open(QIODevice::WriteOnly) || out.write(drift::writeProjectFile(project, {}, false)) < 0) {
+    if (!document || !out.open(QIODevice::WriteOnly) || out.write(*document) != document->size() || !out.flush()) {
         plan.error = QStringLiteral("Could not write the job's project copy");
         return plan;
     }
@@ -410,7 +412,7 @@ FarmCoordinator::FarmTask *FarmCoordinator::findTask(const QString &id, JobPlan 
 
 QString FarmCoordinator::workDirRoot() const
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("render-queue/farm"));
+    return QDir(drift::storage::dir(drift::storage::Location::RenderQueue)).filePath(QStringLiteral("farm"));
 }
 
 void FarmCoordinator::beginPrepare(const QString &jobId)

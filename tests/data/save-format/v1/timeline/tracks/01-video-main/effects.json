@@ -1,0 +1,94 @@
+{
+  "$type": "effects",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-generator": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-image": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-model3d": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-pdf": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-procedural": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-vector": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    },
+    "c-video": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    }
+  }
+}

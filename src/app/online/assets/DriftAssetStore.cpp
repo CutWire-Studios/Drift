@@ -1,4 +1,5 @@
 #include "app/online/assets/DriftAssetStore.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketInstall.h"
@@ -63,8 +64,7 @@ DriftAssetStore::DriftAssetStore(QObject *parent, MarketTransport *transport, Do
 
 QString DriftAssetStore::installRoot()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-        + QStringLiteral("/drift-assets");
+    return drift::storage::dir(drift::storage::Location::DriftAssets);
 }
 
 QString DriftAssetStore::jobId(const QString &key)

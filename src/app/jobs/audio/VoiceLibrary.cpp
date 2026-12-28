@@ -1,4 +1,5 @@
 #include "app/jobs/audio/VoiceLibrary.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
@@ -35,18 +36,12 @@ namespace {
 const QString kDefaultId = QStringLiteral("default");
 const QString kModelId = QStringLiteral("tts.chatterbox-multilingual");
 
-QString voicesDir()
-{
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("voices"));
-}
-
 // The built-in voice's reference lives in the addon; only its encoded cache is kept here.
 QString voiceDir(const QString &id)
 {
     if (id.isEmpty() || id.contains(QLatin1Char('/')) || id.contains(QLatin1Char('\\')) || id.startsWith(QLatin1Char('.')))
         return {};
-    return QDir(voicesDir()).filePath(id == kDefaultId ? QStringLiteral("_default") : id);
+    return QDir(drift::storage::dir(drift::storage::Location::Voices)).filePath(id == kDefaultId ? QStringLiteral("_default") : id);
 }
 
 QString modelVersion()
@@ -98,7 +93,7 @@ VoiceLibrary::VoiceLibrary(AppController *app, TtsController *tts, QObject *pare
 
     m_entries.append({kDefaultId, tr("Default"), QStringLiteral("builtin"), {}, true});
     QList<Entry> saved;
-    const QDir dir(voicesDir());
+    const QDir dir(drift::storage::dir(drift::storage::Location::Voices));
     for (const QString &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (name.startsWith(QLatin1Char('_')))
             continue;

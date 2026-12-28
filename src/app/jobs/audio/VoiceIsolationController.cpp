@@ -1,4 +1,5 @@
 #include "app/jobs/audio/VoiceIsolationController.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "engine/encode/writers/AudioFileWriter.h"
@@ -123,9 +124,9 @@ void VoiceIsolationController::preview(int trackIndex, int clipIndex, double atS
     emit runningChanged();
 
     const QString path = clip.path;
-    const QString vocalsPath = drift::newStemPath(QStringLiteral("-preview-vocals"));
-    const QString accompanimentPath = drift::newStemPath(QStringLiteral("-preview-instrumental"));
-    const QString origPath = drift::newStemPath(QStringLiteral("-preview-original"));
+    const QString vocalsPath = drift::storage::newFile(drift::storage::Location::Stems, {}, QStringLiteral("-preview-vocals.flac"));
+    const QString accompanimentPath = drift::storage::newFile(drift::storage::Location::Stems, {}, QStringLiteral("-preview-instrumental.flac"));
+    const QString origPath = drift::storage::newFile(drift::storage::Location::Stems, {}, QStringLiteral("-preview-original.flac"));
     if (vocalsPath.isEmpty() || accompanimentPath.isEmpty() || origPath.isEmpty()) {
         m_running = false;
         emit runningChanged();
@@ -220,7 +221,7 @@ void VoiceIsolationController::apply(int trackIndex, int clipIndex, const QStrin
     // Only the chosen stem is written; the separation produces both either way, so the other is
     // simply not asked for.
     const bool keepVocals = stem == QLatin1String("vocals");
-    const QString outPath = drift::newStemPath();
+    const QString outPath = drift::storage::newFile(drift::storage::Location::Stems, {}, QStringLiteral(".flac"));
     if (outPath.isEmpty()) {
         m_running = false;
         emit runningChanged();

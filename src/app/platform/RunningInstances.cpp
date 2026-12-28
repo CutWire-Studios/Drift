@@ -1,4 +1,5 @@
 #include "app/platform/RunningInstances.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -21,12 +22,6 @@
 
 namespace drift::instances {
 namespace {
-
-QString markerDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("instances"));
-}
 
 } // namespace
 
@@ -51,7 +46,7 @@ bool processAlive(qint64 pid)
 
 void registerThisInstance()
 {
-    const QString dir = markerDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::Instances);
     if (dir.isEmpty())
         return;
     // Per location rather than once per process: tests switch the application name, and with
@@ -74,7 +69,7 @@ void registerThisInstance()
 
 std::unique_ptr<QLockFile> lockStartup(int timeoutMs)
 {
-    const QString dir = markerDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::Instances);
     if (dir.isEmpty() || !QDir().mkpath(dir))
         return nullptr;
     auto lock = std::make_unique<QLockFile>(QDir(dir).filePath(QStringLiteral("startup.lock")));
@@ -100,7 +95,7 @@ std::unique_ptr<QLockFile> lockStartup(int timeoutMs)
 
 bool otherInstanceRunning()
 {
-    const QString dir = markerDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::Instances);
     if (dir.isEmpty())
         return false;
     const qint64 self = QCoreApplication::applicationPid();

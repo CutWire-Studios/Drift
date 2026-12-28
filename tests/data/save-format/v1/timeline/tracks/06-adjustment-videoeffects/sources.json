@@ -1,0 +1,9 @@
+{
+  "$type": "sources",
+  "$version": 1,
+  "clips": {
+    "c-videoEffects": {
+      "emoji": "1f600"
+    }
+  }
+}

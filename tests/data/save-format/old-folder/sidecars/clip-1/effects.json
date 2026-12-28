@@ -1,0 +1,11 @@
+{
+  "$schema": "../../.drift/schema/sidecar.effects.schema.json",
+  "effects": [
+    {
+      "catalogId": "adjust.contrast",
+      "parameters": {
+        "contrast": 1.2
+      }
+    }
+  ]
+}

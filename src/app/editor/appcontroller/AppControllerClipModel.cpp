@@ -2270,7 +2270,10 @@ void AppController::stepFrames(int frames)
 
     const drift::TimeUs step = drift::frameDurationUs(m_projectFile->projectFps());
     const int64_t frame = (m_playheadUs + step / 2) / step;
+    const drift::TimeUs before = m_playheadUs;
     setPlayheadUs((frame + frames) * step);
+    if (m_playheadUs != before)
+        m_playback.scrubAudio();
 }
 
 void AppController::jumpSeconds(double seconds)

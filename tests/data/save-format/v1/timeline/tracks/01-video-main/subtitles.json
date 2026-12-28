@@ -1,0 +1,78 @@
+{
+  "$type": "subtitles",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-generator": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-image": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-model3d": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-pdf": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-procedural": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-vector": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    },
+    "c-video": {
+      "subtitleCues": [
+        {
+          "endUs": 500000,
+          "startUs": 0,
+          "text": "cue"
+        }
+      ]
+    }
+  }
+}

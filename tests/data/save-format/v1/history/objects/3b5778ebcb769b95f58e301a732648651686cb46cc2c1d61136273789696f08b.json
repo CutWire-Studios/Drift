@@ -1,0 +1,206 @@
+{
+  "$type": "scene3d",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-generator": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-image": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-model3d": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-pdf": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-procedural": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-vector": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    },
+    "c-video": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    }
+  }
+}

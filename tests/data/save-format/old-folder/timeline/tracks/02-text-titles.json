@@ -1,0 +1,18 @@
+{
+  "$schema": "../../.drift/schema/track.schema.json",
+  "id": "t-text",
+  "type": "text",
+  "name": "Titles",
+  "clips": [
+    {
+      "id": "title",
+      "type": "text",
+      "timelineStartUs": 500000,
+      "timelineDurationUs": 1500000,
+      "textContent": "Hello",
+      "sidecars": [
+        "payload"
+      ]
+    }
+  ]
+}

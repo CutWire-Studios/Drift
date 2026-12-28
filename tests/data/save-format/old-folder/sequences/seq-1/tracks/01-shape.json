@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../.drift/schema/track.schema.json",
+  "id": "s-track",
+  "type": "shape",
+  "clips": [
+    {
+      "id": "inner",
+      "type": "shape",
+      "timelineStartUs": 0,
+      "timelineDurationUs": 4000000
+    }
+  ]
+}

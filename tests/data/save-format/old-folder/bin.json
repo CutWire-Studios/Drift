@@ -1,0 +1,7 @@
+{
+  "$schema": ".drift/schema/bin.schema.json",
+  "assetOrder": [
+    "asset-a"
+  ],
+  "folders": []
+}

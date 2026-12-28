@@ -4,7 +4,7 @@
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/encode/export/Exporter.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/edit/TimelineOps.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/keymap/KeymapPresets.h"
@@ -816,6 +816,7 @@ static bool allowedInAtomic(const QString &tool)
         QStringLiteral("clear_beat_analysis"), QStringLiteral("set_scene_threshold"), QStringLiteral("clear_scenes"),
         // other documents, and the playhead
         QStringLiteral("load_project"), QStringLiteral("new_project"), QStringLiteral("close_project"),
+        QStringLiteral("restore_project_backup"),
         QStringLiteral("go_to_bookmark")};
     if (undoExemptOps().contains(tool) || kOutside.contains(tool) || tool.startsWith(QLatin1String("cancel_")))
         return false;
@@ -1350,10 +1351,7 @@ QJsonObject McpDispatcher::opImportMedia(const ImportMediaArgs &args)
     // session's folder, so a failure there can't let a cache file be imported in place.
     QStringList adopted;
     QStringList uncopied;
-    const QString cacheBase = drift::cacheRoot();
-    const QString cacheRoot = cacheBase.isEmpty()
-        ? QString()
-        : QFileInfo(QDir(cacheBase).filePath(QStringLiteral("agent-images"))).canonicalFilePath();
+    const QString cacheRoot = QFileInfo(drift::storage::dir(drift::storage::Location::AgentImages)).canonicalFilePath();
     if (!cacheRoot.isEmpty()) {
         const QString mediaDir = AppController::projectMediaDir(m_controller->project()->id());
         for (QString &path : paths) {
@@ -3680,6 +3678,7 @@ QJsonObject McpDispatcher::opGetUiPreferences(const UiNoArgs &) const
         {QStringLiteral("proxySize"), m_controller->playback()->proxySize()},
         {QStringLiteral("proxyLocation"), m_controller->preferences()->proxyLocation()},
         {QStringLiteral("proxyFolder"), m_controller->preferences()->proxyFolder()},
+        {QStringLiteral("audioScrubbing"), m_controller->playback()->audioScrubbing()},
     });
 }
 

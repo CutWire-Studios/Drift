@@ -455,6 +455,7 @@ class ThemeGroupStartupSplash;
 class ThemeGroupStickerPresetCard;
 class ThemeGroupStockAudioRow;
 class ThemeGroupStockThumb;
+class ThemeGroupStorageUsageView;
 class ThemeGroupSubtitleCueBlock;
 class ThemeGroupSubtitleCueCard;
 class ThemeGroupSubtitleCueEdgeGrip;
@@ -1116,6 +1117,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupStickerPresetCard *stickerPresetCard READ stickerPresetCard CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupStockAudioRow *stockAudioRow READ stockAudioRow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupStockThumb *stockThumb READ stockThumb CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupStorageUsageView *storageUsageView READ storageUsageView CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleCueBlock *subtitleCueBlock READ subtitleCueBlock CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleCueCard *subtitleCueCard READ subtitleCueCard CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleCueEdgeGrip *subtitleCueEdgeGrip READ subtitleCueEdgeGrip CONSTANT FINAL)
@@ -1767,6 +1769,7 @@ public:
     ThemeGroupStickerPresetCard *stickerPresetCard() const { return m_stickerPresetCard; }
     ThemeGroupStockAudioRow *stockAudioRow() const { return m_stockAudioRow; }
     ThemeGroupStockThumb *stockThumb() const { return m_stockThumb; }
+    ThemeGroupStorageUsageView *storageUsageView() const { return m_storageUsageView; }
     ThemeGroupSubtitleCueBlock *subtitleCueBlock() const { return m_subtitleCueBlock; }
     ThemeGroupSubtitleCueCard *subtitleCueCard() const { return m_subtitleCueCard; }
     ThemeGroupSubtitleCueEdgeGrip *subtitleCueEdgeGrip() const { return m_subtitleCueEdgeGrip; }
@@ -2424,6 +2427,7 @@ private:
     ThemeGroupStickerPresetCard *m_stickerPresetCard = nullptr;
     ThemeGroupStockAudioRow *m_stockAudioRow = nullptr;
     ThemeGroupStockThumb *m_stockThumb = nullptr;
+    ThemeGroupStorageUsageView *m_storageUsageView = nullptr;
     ThemeGroupSubtitleCueBlock *m_subtitleCueBlock = nullptr;
     ThemeGroupSubtitleCueCard *m_subtitleCueCard = nullptr;
     ThemeGroupSubtitleCueEdgeGrip *m_subtitleCueEdgeGrip = nullptr;

@@ -5,6 +5,7 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/mcp/tools/McpCatalog.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -285,7 +286,7 @@ QJsonObject importUrl(AppController *controller, const QString &url, const QStri
         wanted = QUrl(wanted).toLocalFile();
     wanted = QDir::fromNativeSeparators(wanted);
     const bool confined = headlessOps();
-    const QString base = confined ? root() : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = confined ? root() : drift::storage::dir(drift::storage::Location::AppDataRoot);
     if (base.isEmpty())
         return err("not_found", QStringLiteral("The workspace folder does not exist"));
     if (!confined && !wanted.isEmpty() && !QDir::isAbsolutePath(wanted))

@@ -4,7 +4,7 @@
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "ui/timeline/TimelineCursors.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "engine/render2d/pdf/PdfiumRuntime.h"
 #include "app/bin/AssetPreviewController.h"
@@ -39,6 +39,7 @@
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/editor/StorageController.h"
 #include "ui/preview/PreviewController.h"
 #include "ui/preview/PreviewMediaPlayer.h"
 #include "ui/manip/DragSession.h"
@@ -90,9 +91,8 @@ QString writeTargetPath(const QUrl &url, const QString &suffix = {})
     Q_UNUSED(suffix);
 #ifdef Q_OS_ANDROID
     if (AndroidUri::isContentUri(url)) {
-        const QString dir = drift::cacheRoot()
-                            + QStringLiteral("/staged");
-        if (!QDir().mkpath(dir))
+        const QString dir = drift::storage::ensureDir(drift::storage::Location::Staged);
+        if (dir.isEmpty())
             return {};
 
         QString name = AndroidUri::displayName(url);
@@ -123,9 +123,8 @@ QString readTargetPath(const QUrl &url)
         if (!src)
             return {};
 
-        const QString dir = drift::cacheRoot()
-                            + QStringLiteral("/staged");
-        if (!QDir().mkpath(dir))
+        const QString dir = drift::storage::ensureDir(drift::storage::Location::Staged);
+        if (dir.isEmpty())
             return {};
 
         QString name = AndroidUri::displayName(url);
@@ -490,8 +489,7 @@ QString materializeContentUrl(const QUrl &url)
     if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String(".."))
         name = QStringLiteral("import.bin");
 
-    const QString destDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                            + QStringLiteral("/imports/")
+    const QString destDir = drift::storage::dir(drift::storage::Location::Imports) + QLatin1Char('/')
                             + QString::fromLatin1(key.result().left(8).toHex());
     const QString destPath = destDir + QLatin1Char('/') + name;
     if (QFileInfo::exists(destPath))
@@ -661,6 +659,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     }
     // Before the preview: its constructor asks projectFile()->projectWidth().
     m_projectFile = new ProjectFileController(this, this);
+    m_storage = new StorageController(this, this);
     m_assetPreview = new AssetPreviewController(this, this);
     m_speedCurve = new SpeedCurveController(this, this);
     m_curves = new CurveEditorController(this, this);

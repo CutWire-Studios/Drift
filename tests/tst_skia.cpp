@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "core/project/parts/SaveParts.h"
 #include "TestClipLayout.h"
 
 #include <functional>
@@ -2671,7 +2672,7 @@ void SkiaTest::fontsRoundTripThroughABundle()
     QCOMPARE(fonts.first().data, fonts.last().data);
 
     drift::bundle::WriteRequest request;
-    request.document = QByteArrayLiteral("{\"version\":3}");
+    request.parts = drift::parts::writeParts(project, {});
     request.media = fonts;
     const QString bundlePath = staging.filePath(QStringLiteral("fonts.drift"));
     const auto written = drift::bundle::write(bundlePath, request, {});
@@ -2865,7 +2866,7 @@ void SkiaTest::addonFontFamiliesAreRecordedAndReported()
     QTemporaryDir staging;
     QVERIFY(staging.isValid());
     drift::bundle::WriteRequest request;
-    request.document = QByteArrayLiteral("{\"version\":3}");
+    request.parts = drift::parts::writeParts(project, {});
     request.addons = addons;
     const QString bundlePath = staging.filePath(QStringLiteral("addons.drift"));
     const auto written = drift::bundle::write(bundlePath, request, {});

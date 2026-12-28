@@ -1653,6 +1653,64 @@ private:
     qreal m_statusRadius = 0;
 };
 
+class ThemeGroupStorageUsageView : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor addons READ addons NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+    Q_PROPERTY(QColor otherCache READ otherCache NOTIFY changed FINAL)
+    Q_PROPERTY(QColor otherData READ otherData NOTIFY changed FINAL)
+    Q_PROPERTY(QColor projectData READ projectData NOTIFY changed FINAL)
+    Q_PROPERTY(QColor renderCache READ renderCache NOTIFY changed FINAL)
+    Q_PROPERTY(QColor reversed READ reversed NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowHover READ rowHover NOTIFY changed FINAL)
+    Q_PROPERTY(qreal rowRadius READ rowRadius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor thumbnails READ thumbnails NOTIFY changed FINAL)
+    Q_PROPERTY(QColor track READ track NOTIFY changed FINAL)
+    Q_PROPERTY(QColor unusedProjects READ unusedProjects NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupStorageUsageView(QObject *parent);
+
+    QColor addons() const { return m_addons; }
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+    QColor otherCache() const { return m_otherCache; }
+    QColor otherData() const { return m_otherData; }
+    QColor projectData() const { return m_projectData; }
+    QColor renderCache() const { return m_renderCache; }
+    QColor reversed() const { return m_reversed; }
+    QColor rowHover() const { return m_rowHover; }
+    qreal rowRadius() const { return m_rowRadius; }
+    QColor thumbnails() const { return m_thumbnails; }
+    QColor track() const { return m_track; }
+    QColor unusedProjects() const { return m_unusedProjects; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_addons;
+    QColor m_foreground;
+    QColor m_foregroundMuted;
+    QColor m_otherCache;
+    QColor m_otherData;
+    QColor m_projectData;
+    QColor m_renderCache;
+    QColor m_reversed;
+    QColor m_rowHover;
+    qreal m_rowRadius = 0;
+    QColor m_thumbnails;
+    QColor m_track;
+    QColor m_unusedProjects;
+};
+
 class ThemeGroupTextInspectorSpacingSection : public QObject
 {
     Q_OBJECT

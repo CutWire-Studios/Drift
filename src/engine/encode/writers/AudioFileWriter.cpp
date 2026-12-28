@@ -1,6 +1,7 @@
 #include "engine/encode/writers/AudioFileWriter.h"
 
 #include "engine/media/FfmpegPtr.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -251,29 +252,9 @@ void AudioFileWriter::abort()
     d->finished = false;
 }
 
-QString denoiseCacheDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("denoised"));
-    QDir().mkpath(dir);
-    return dir;
-}
-
-QString generatedAudioDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("generated-audio"));
-    QDir().mkpath(dir);
-    return dir;
-}
-
 void sweepStaleVoiceovers()
 {
-    const QString path = generatedAudioDir();
+    const QString path = storage::ensureDir(storage::Location::GeneratedAudio);
     if (path.isEmpty())
         return;
     QDir dir(path);
@@ -285,25 +266,13 @@ void sweepStaleVoiceovers()
 QString newVoiceoverPath()
 {
     sweepStaleVoiceovers();
-    const QString dir = generatedAudioDir();
-    if (dir.isEmpty())
-        return {};
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return QDir(dir).filePath(QStringLiteral("voiceover-") + id + QStringLiteral(".flac"));
-}
-
-QString newDenoisePath(const QString &suffix)
-{
-    const QString dir = denoiseCacheDir();
-    if (dir.isEmpty())
-        return {};
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return QDir(dir).filePath(id + suffix + QStringLiteral(".flac"));
+    return storage::newFile(storage::Location::GeneratedAudio, QStringLiteral("voiceover-"),
+                            QStringLiteral(".flac"));
 }
 
 void sweepDenoisePreviews()
 {
-    const QString path = denoiseCacheDir();
+    const QString path = storage::ensureDir(storage::Location::Denoised);
     if (path.isEmpty())
         return;
     QDir dir(path);
@@ -315,28 +284,9 @@ void sweepDenoisePreviews()
         QFile::remove(dir.filePath(name));
 }
 
-QString stemsCacheDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("stems"));
-    QDir().mkpath(dir);
-    return dir;
-}
-
-QString newStemPath(const QString &suffix)
-{
-    const QString dir = stemsCacheDir();
-    if (dir.isEmpty())
-        return {};
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return QDir(dir).filePath(id + suffix + QStringLiteral(".flac"));
-}
-
 void sweepStemPreviews()
 {
-    const QString path = stemsCacheDir();
+    const QString path = storage::ensureDir(storage::Location::Stems);
     if (path.isEmpty())
         return;
     QDir dir(path);

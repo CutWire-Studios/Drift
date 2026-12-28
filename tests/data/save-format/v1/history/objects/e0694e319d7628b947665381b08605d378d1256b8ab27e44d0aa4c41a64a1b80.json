@@ -1,0 +1,37 @@
+{
+  "$type": "scene3d",
+  "$version": 1,
+  "clips": {
+    "c-environment": {
+      "aimAtTarget": true,
+      "anchorZ": {
+        "keyframes": []
+      },
+      "castShadow": false,
+      "depthOcclude": true,
+      "ignoreCamera": true,
+      "layer3d": true,
+      "light": {
+        "type": "spot",
+        "castsShadow": false,
+        "color": "#ffffffff",
+        "shadowArea": 1
+      },
+      "perspective": {
+        "keyframes": []
+      },
+      "rotationX": {
+        "keyframes": []
+      },
+      "rotationY": {
+        "keyframes": []
+      },
+      "sceneExposure": 2,
+      "sceneLighting": "off",
+      "sceneToneMap": "none",
+      "z": {
+        "keyframes": []
+      }
+    }
+  }
+}

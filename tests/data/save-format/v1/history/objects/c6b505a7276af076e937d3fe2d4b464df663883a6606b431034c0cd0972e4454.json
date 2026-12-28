@@ -1,0 +1,10 @@
+{
+  "$type": "markers",
+  "$version": 1,
+  "markers": [
+    {
+      "label": "hit",
+      "timeUs": 3000000
+    }
+  ]
+}

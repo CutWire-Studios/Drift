@@ -1,0 +1,54 @@
+{
+  "$type": "transform",
+  "$version": 1,
+  "clips": {
+    "c-audio": {
+      "anchorX": {
+        "keyframes": []
+      },
+      "anchorY": {
+        "keyframes": []
+      },
+      "blendMode": "multiply",
+      "flipH": true,
+      "flipV": true,
+      "frameH": 1,
+      "frameW": 1,
+      "motionBlur": {
+        "enabled": true,
+        "quality": "auto",
+        "shutterAngle": 181
+      },
+      "opacity": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0
+          },
+          {
+            "timeUs": 400000,
+            "value": 0.8
+          }
+        ]
+      },
+      "positionX": {
+        "keyframes": []
+      },
+      "positionY": {
+        "keyframes": []
+      },
+      "rotation": {
+        "keyframes": []
+      },
+      "rotationCorrection": 1,
+      "scaleX": {
+        "keyframes": []
+      },
+      "scaleY": {
+        "keyframes": []
+      },
+      "sourceFrame": [0, 0, 1, 1],
+      "sourceFrameAngle": 1
+    }
+  }
+}

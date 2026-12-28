@@ -988,8 +988,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
         .description = "Linear history (no branches). Returns {entries:[{index, label, short, snapshot?}] newest "
                        "first, current, hash, short, total, linear:true}. index 0 is Origin (empty/loaded project); "
                        "each later entry is one undo step. short is the first 12 chars of that version's SHA-256 "
-                       "(undo_to takes any ≥8-char prefix); hash is the full HEAD hash — the same bytes "
-                       "take_snapshot writes to <hash>.json. With an undo step limit set, each new step can drop the "
+                       "(undo_to takes any ≥8-char prefix); hash is the full HEAD hash, which "
+                       "names the file take_snapshot writes. With an undo step limit set, each new step can drop the "
                        "oldest and renumber the rest: keep the hash, not the index, across edits. Read-only.",
         .readOnly = true,
         .idempotent = true,
@@ -1005,9 +1005,9 @@ void addTimelineOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opTakeSnapshot>({
         .name = "take_snapshot",
         .toolbox = "timeline",
-        .when = "Keep a JSON copy of HEAD",
-        .description = "Write the current history version as compact project JSON named <hash>.json under the app "
-                       "history folder. The file's SHA-256 is the same hash list_history reports. Does not change "
+        .when = "Keep a copy of HEAD on disk",
+        .description = "Write the current history version as a project file without media, named <hash>.drift "
+                       "after the hash list_history reports, under the app history folder. Does not change "
                        "the project. Caps at 32 files (oldest dropped). Not undoable.",
     }));
     ops.append(makeOp<&McpDispatcher::opClearHistory>({
@@ -1047,7 +1047,7 @@ void addTimelineOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opListSnapshots>({
         .name = "list_snapshots",
         .toolbox = "timeline",
-        .when = "On-disk history JSON files",
+        .when = "On-disk history snapshots",
         .description = "Snapshots written by take_snapshot. Returns {snapshots:[{hash, short, path, bytes, savedAt}]}.",
         .readOnly = true,
         .idempotent = true,
@@ -1055,8 +1055,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opRestoreSnapshot>({
         .name = "restore_snapshot",
         .toolbox = "timeline",
-        .when = "Reset to a saved JSON",
-        .description = "If hash is still on the undo stack, same as undo_to. Otherwise load the on-disk JSON and "
+        .when = "Reset to a saved snapshot",
+        .description = "If hash is still on the undo stack, same as undo_to. Otherwise load the on-disk copy and "
                        "clear the stack (new Origin). Linear — redo history is discarded. Not undoable.",
     }));
     ops.append(makeOp<&McpDispatcher::opChanges>({

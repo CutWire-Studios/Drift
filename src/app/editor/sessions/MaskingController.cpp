@@ -1,4 +1,5 @@
 #include "app/editor/sessions/MaskingController.h"
+#include "core/storage/StorageManager.h"
 #include "app/editor/ProjectFileController.h"
 
 #include "app/bin/AssetLibrary.h"
@@ -49,7 +50,7 @@ QString mediaSourceKind(const drift::Mask &mask)
         return QStringLiteral("sequence");
     if (!mask.isMedia())
         return {};
-    const QString mattes = QDir(drift::matteCacheDir()).absolutePath() + QLatin1Char('/');
+    const QString mattes = QDir(drift::storage::ensureDir(drift::storage::Location::Mattes)).absolutePath() + QLatin1Char('/');
     if (!QFileInfo(mask.mediaPath).absoluteFilePath().startsWith(mattes))
         return QStringLiteral("file");
     if (mask.mediaPath.endsWith(QStringLiteral(".png")))
@@ -1196,8 +1197,7 @@ void MaskingController::paintCutoutCover(const QString &maskClipId,
         }
     }
 
-    const QString path = QDir(drift::matteCacheDir())
-                             .filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".png"));
+    const QString path = drift::storage::newFile(drift::storage::Location::Mattes, {}, QStringLiteral(".png"));
     m_patchImage = image;
     m_patchPendingPath = path;
     m_patchMaskId = maskClipId;
@@ -1470,7 +1470,7 @@ QPair<int, int> MaskingController::selectedBrushMask(int trackIndex, int clipInd
     if (!adjustment.mask.isMedia() || !adjustment.mask.mediaPath.endsWith(QStringLiteral(".png")))
         return none;
 
-    const QString mattes = QDir(drift::matteCacheDir()).absolutePath() + QLatin1Char('/');
+    const QString mattes = QDir(drift::storage::ensureDir(drift::storage::Location::Mattes)).absolutePath() + QLatin1Char('/');
     if (!QFileInfo(adjustment.mask.mediaPath).absoluteFilePath().startsWith(mattes))
         return none;
     return {selTrack, selClip};
@@ -1506,8 +1506,7 @@ QImage MaskingController::brushImage(int trackIndex, int clipIndex) const
 void MaskingController::commitBrushMatte(int trackIndex, int clipIndex, const QImage &image, const QString &undoText,
                                          quint64 strokeSeq)
 {
-    const QString path = QDir(drift::matteCacheDir())
-                             .filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".png"));
+    const QString path = drift::storage::newFile(drift::storage::Location::Mattes, {}, QStringLiteral(".png"));
     const QString clipId = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).id;
     m_brushImage = image;
     m_brushPendingPath = path;

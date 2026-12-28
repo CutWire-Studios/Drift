@@ -7,31 +7,21 @@ SettingsPage {
     pageId: "storage"
     title: qsTr("Storage & media")
 
-    function cacheSizeText(bytes) {
-        const gib = 1024 * 1024 * 1024
-        if (bytes >= gib)
-            return qsTr("%1 GB").arg((bytes / gib).toFixed(1))
-        return qsTr("%1 MB").arg((bytes / (1024 * 1024)).toFixed(1))
-    }
-
     SettingsGroupHeader {
-        text: qsTr("Cache")
+        text: qsTr("Storage usage")
         query: page.query
     }
 
     SettingsRow {
-        title: qsTr("Cache")
+        title: qsTr("What Drift keeps on this device")
         searchId: "general-cache"
-        description: qsTr("%1 used").arg(page.cacheSizeText(EditorState.preferences.cacheSizeBytes))
-        keywords: "disk space thumbnails proxies"
+        description: qsTr("Choose what to clear. Nothing is removed on its own.")
+        keywords: "clear cache disk space storage usage free up clean thumbnails proxies addons models unused projects"
+        stacked: true
         query: page.query
-        Component.onCompleted: EditorState.preferences.refreshCacheSize()
 
-        ThemedButton {
-            variant: "secondary"
-            text: qsTr("Clear cache")
-            enabled: !EditorState.preferences.cacheBusy
-            onClicked: EditorState.preferences.clearCache()
+        StorageUsageView {
+            width: parent.width
         }
     }
 

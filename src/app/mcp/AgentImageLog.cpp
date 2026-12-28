@@ -1,5 +1,5 @@
 #include "app/mcp/AgentImageLog.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include <QBuffer>
 #include <QClipboard>
@@ -102,12 +102,10 @@ QString AgentImageLog::sessionDir() const
 {
     if (!m_dir.isEmpty())
         return m_dir;
-    const QString base = drift::cacheRoot();
-    if (base.isEmpty())
+    const QString rootPath = drift::storage::ensureDir(drift::storage::Location::AgentImages);
+    if (rootPath.isEmpty())
         return {};
-    const QDir root(QDir(base).filePath(QStringLiteral("agent-images")));
-    if (!QDir().mkpath(root.path()))
-        return {};
+    const QDir root(rootPath);
     const QDateTime now = QDateTime::currentDateTime();
     for (const QFileInfo &old : root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (old.lastModified().secsTo(now) > kStaleSessionSecs)

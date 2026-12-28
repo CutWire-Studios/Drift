@@ -1,0 +1,4 @@
+{
+  "$schema": "../../.drift/schema/sidecar.payload.schema.json",
+  "textScript": "return text"
+}

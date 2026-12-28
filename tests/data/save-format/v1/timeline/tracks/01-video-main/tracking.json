@@ -1,0 +1,54 @@
+{
+  "$type": "tracking",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-generator": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-image": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-model3d": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-pdf": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-procedural": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-vector": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    },
+    "c-video": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    }
+  }
+}

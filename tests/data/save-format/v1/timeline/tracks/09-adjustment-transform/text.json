@@ -1,0 +1,80 @@
+{
+  "$type": "text",
+  "$version": 1,
+  "clips": {
+    "c-transform": {
+      "textContent": "Hello \"world\"\nline two",
+      "textLayoutMode": "fixedBox",
+      "textPaddingInsideBounds": true,
+      "textScript": "return text",
+      "textStyle": {
+        "accent": {
+          "color": "#ffffd640",
+          "colorEnabled": true,
+          "highlight": {
+            "color": "#ffe62828",
+            "enabled": true,
+            "padding": 7,
+            "radius": 5
+          },
+          "n": 3,
+          "outlineColor": "#ff000000",
+          "outlineEnabled": true,
+          "outlineWidth": 1,
+          "phase": 1,
+          "rule": "none",
+          "sizeScale": 2
+        },
+        "align": "center",
+        "animation": {},
+        "boxColor": "#80000000",
+        "boxEnabled": true,
+        "boxFrame": true,
+        "boxPadding": 9,
+        "boxRadius": 1,
+        "fontFamily": "Inter",
+        "fontWeight": 701,
+        "italic": true,
+        "layers": [
+          {
+            "id": "fill",
+            "kind": "fill",
+            "blend": "normal",
+            "blur": 0,
+            "enabled": true,
+            "offsetX": 0,
+            "offsetY": 0,
+            "opacity": 1,
+            "paint": {
+              "kind": "solid",
+              "color": "#ffffffff"
+            },
+            "scope": "all",
+            "spread": 0,
+            "width": 2
+          }
+        ],
+        "letterSpacing": 1,
+        "lineHeight": 1.325,
+        "packId": "",
+        "pathBend": 1,
+        "pixelSize": 65,
+        "strikethroughEnabled": true,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": true,
+        "underlineOffset": 5,
+        "underlineWidth": 7,
+        "valign": "center",
+        "wordHighlight": {
+          "color": "#ffe62828",
+          "enabled": true,
+          "padding": 7,
+          "radius": 5
+        },
+        "wordWrap": false
+      },
+      "textWordRoles": {}
+    }
+  }
+}

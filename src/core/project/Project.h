@@ -195,6 +195,9 @@ struct ProjectDoc
 class Project
 {
 public:
+    // Frozen. This is the last version of the single JSON document (older .drift files and project
+    // folders); the parts a project is saved in now carry their own versions. To change saved data, bump
+    // the part's type in parts/PartTypes.cpp instead (docs/save-format.md).
     static constexpr int kCurrentVersion = 57;
 
     Project() { resetToDefaultTimeline(); }

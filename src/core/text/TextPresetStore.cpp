@@ -3,6 +3,7 @@
 #include "core/text/TextJson.h"
 
 #include "core/base/Json.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCryptographicHash>
 #include <QDebug>
@@ -166,7 +167,7 @@ TextPresetStore &TextPresetStore::instance()
 
 QString TextPresetStore::storePath()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = storage::dir(storage::Location::AppDataRoot);
     if (base.isEmpty())
         return {};
     return QDir(base).filePath(QStringLiteral("text-presets.json"));

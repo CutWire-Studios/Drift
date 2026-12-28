@@ -3,6 +3,7 @@
 #include "core/base/Json.h"
 #include "engine/face/tracking/Face111.h"
 #include "engine/gpu/effects/GpuEffectDefinition.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -676,20 +677,9 @@ void applyFaceUniforms(QMap<QString, QVariant> *parameters, const QList<FaceAnch
     }
 }
 
-QString faceTrackCacheDir()
-{
-    const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (root.isEmpty())
-        return {};
-    const QString dir = QDir(root).filePath(QStringLiteral("facetracks"));
-    if (!QDir().mkpath(dir))
-        return {};
-    return dir;
-}
-
 QString newFaceTrackPath()
 {
-    const QString dir = faceTrackCacheDir();
+    const QString dir = storage::ensureDir(storage::Location::FaceTracks);
     if (dir.isEmpty())
         return {};
     const QString name = QStringLiteral("face-%1-%2.json")
@@ -703,11 +693,8 @@ QString faceSwapSourcePath(const QString &photoPath)
 {
     if (photoPath.isEmpty())
         return {};
-    const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (root.isEmpty())
-        return {};
-    const QString dir = QDir(root).filePath(QStringLiteral("faceswapsources"));
-    if (!QDir().mkpath(dir))
+    const QString dir = storage::ensureDir(storage::Location::FaceSwapSources);
+    if (dir.isEmpty())
         return {};
 
     const QFileInfo info(photoPath);

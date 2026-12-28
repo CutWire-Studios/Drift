@@ -459,6 +459,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_stickerPresetCard(new ThemeGroupStickerPresetCard(this))
     , m_stockAudioRow(new ThemeGroupStockAudioRow(this))
     , m_stockThumb(new ThemeGroupStockThumb(this))
+    , m_storageUsageView(new ThemeGroupStorageUsageView(this))
     , m_subtitleCueBlock(new ThemeGroupSubtitleCueBlock(this))
     , m_subtitleCueCard(new ThemeGroupSubtitleCueCard(this))
     , m_subtitleCueEdgeGrip(new ThemeGroupSubtitleCueEdgeGrip(this))
@@ -1112,6 +1113,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("stickerPresetCard"),
         QStringLiteral("stockAudioRow"),
         QStringLiteral("stockThumb"),
+        QStringLiteral("storageUsageView"),
         QStringLiteral("subtitleCueBlock"),
         QStringLiteral("subtitleCueCard"),
         QStringLiteral("subtitleCueEdgeGrip"),
@@ -1764,6 +1766,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_stickerPresetCard->load(group.value(QStringLiteral("stickerPresetCard")).toMap());
     m_stockAudioRow->load(group.value(QStringLiteral("stockAudioRow")).toMap());
     m_stockThumb->load(group.value(QStringLiteral("stockThumb")).toMap());
+    m_storageUsageView->load(group.value(QStringLiteral("storageUsageView")).toMap());
     m_subtitleCueBlock->load(group.value(QStringLiteral("subtitleCueBlock")).toMap());
     m_subtitleCueCard->load(group.value(QStringLiteral("subtitleCueCard")).toMap());
     m_subtitleCueEdgeGrip->load(group.value(QStringLiteral("subtitleCueEdgeGrip")).toMap());

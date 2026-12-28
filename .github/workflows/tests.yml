@@ -154,9 +154,11 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
+      # Not bare --parallel: Ninja then starts two jobs more than there are CPUs, which with a cold
+      # ccache ran the runner out of memory.
       - name: Build
         id: build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel "$(nproc)"
 
       # Translations runs lupdate through `cmake --build`, which re-checks the CONFIGURE_DEPENDS
       # globs and reconfigures. Only this job has a configurable tree (Skia, FetchContent), so the

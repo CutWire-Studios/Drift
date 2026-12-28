@@ -1,0 +1,7 @@
+{
+  "$type": "guides",
+  "$version": 1,
+  "active": ["thirds"],
+  "enabled": true,
+  "sets": []
+}

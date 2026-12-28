@@ -1227,6 +1227,21 @@
       "gripRadius": 1,
       "grip": "$semantic.panel.border"
     },
+    "storageUsageView": {
+      "track": "$semantic.panel.muted",
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "thumbnails": "$palette.categoryBlue",
+      "renderCache": "$palette.categoryViolet",
+      "reversed": "$palette.categoryCyan",
+      "otherCache": "$palette.categoryIndigo",
+      "addons": "$palette.categoryAmber",
+      "unusedProjects": "$palette.categoryRed",
+      "projectData": "$palette.categoryEmerald",
+      "otherData": "$semantic.mutedForeground",
+      "rowHover": "$semantic.panel.accent",
+      "rowRadius": "$metrics.radius.md"
+    },
     "circularProgress": {
       "track": "$semantic.panel.muted",
       "progress": "$semantic.primary"

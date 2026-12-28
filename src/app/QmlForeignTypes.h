@@ -24,6 +24,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
 #include "app/editor/SearchIndex.h"
+#include "app/editor/StorageController.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/WorkspaceStore.h"
 #include "app/editor/keymap/Keymap.h"
@@ -506,6 +507,14 @@ struct PreferencesControllerQml
     QML_FOREIGN(PreferencesController)
     QML_NAMED_ELEMENT(PreferencesController)
     QML_UNCREATABLE("Use EditorState.preferences")
+};
+
+struct StorageControllerQml
+{
+    Q_GADGET
+    QML_FOREIGN(StorageController)
+    QML_NAMED_ELEMENT(StorageController)
+    QML_UNCREATABLE("Use EditorState.storage")
 };
 
 struct PreviewControllerQml

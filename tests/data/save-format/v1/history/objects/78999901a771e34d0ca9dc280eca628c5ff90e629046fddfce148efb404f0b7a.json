@@ -1,0 +1,68 @@
+{
+  "$type": "sources",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "emoji": "1f600"
+    },
+    "c-generator": {
+      "emoji": "1f600",
+      "procedural": {
+        "packageId": "",
+        "parameters": {},
+        "seed": 1
+      }
+    },
+    "c-image": {
+      "emoji": "1f600"
+    },
+    "c-model3d": {
+      "emoji": "1f600"
+    },
+    "c-pdf": {
+      "emoji": "1f600",
+      "pdf": {
+        "firstPage": 2,
+        "gap": 13,
+        "gridColumns": 3,
+        "lastPage": 1,
+        "layout": "column",
+        "pageCount": 1,
+        "pageSizes": [],
+        "path": "",
+        "scrollX": 1,
+        "scrollY": 1,
+        "zoom": 2
+      }
+    },
+    "c-procedural": {
+      "emoji": "1f600",
+      "procedural": {
+        "packageId": "",
+        "parameters": {},
+        "seed": 1
+      }
+    },
+    "c-vector": {
+      "emoji": "1f600",
+      "vector": {
+        "kind": "lottie",
+        "durationUs": 1,
+        "fit": "contain",
+        "fps": 1,
+        "hash": "",
+        "height": 1,
+        "loop": "hold",
+        "path": "",
+        "slots": {},
+        "source": "",
+        "startOffsetUs": 1,
+        "title": "",
+        "width": 1
+      }
+    },
+    "c-video": {
+      "emoji": "1f600"
+    }
+  }
+}

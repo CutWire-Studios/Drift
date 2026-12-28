@@ -1,9 +1,9 @@
 #include "app/farm/RenderTask.h"
 
 #include "app/editor/ProjectFileController.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/project/Project.h"
-#include "core/project/SaveFileJson.h"
+#include "core/project/parts/SaveParts.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/media/FfmpegPtr.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -56,31 +56,23 @@ QString packagesBeside(const QString &projectPath)
 
 Expected<> loadProjectDocument(const QString &path, drift::Project *out, const QString &packagesDir)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return std::unexpected(QStringLiteral("Could not read %1").arg(path));
-    const QByteArray head = file.peek(8);
-    QByteArray bytes;
+    auto parsed = drift::bundle::readProject(path);
+    if (!parsed)
+        return std::unexpected(parsed.error());
+    // Nobody is there to notice what is missing from the picture.
+    if (!parsed->report.lost.isEmpty())
+        return std::unexpected(QStringLiteral("%1 is damaged: %2").arg(path, parsed->report.lost.join(QStringLiteral(", "))));
     QHash<QString, QString> remap;
-    if (head.startsWith("DRIFTPRJ")) {
-        file.close();
-        const auto info = drift::bundle::readManifest(path);
-        if (!info)
-            return std::unexpected(info.error());
-        bytes = info->document;
+    // Neither a project JSON nor a queued snapshot has anything to unpack.
+    if (const auto info = drift::bundle::readManifest(path); info && !info->media.isEmpty()) {
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));
-        const QString dest = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm/bundles/") + key);
+        const QString dest = QDir(drift::storage::dir(drift::storage::Location::Farm)).filePath(QStringLiteral("bundles/") + key);
         QDir().mkpath(dest);
         if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap, packagesDir); !extracted)
             return std::unexpected(extracted.error());
-    } else {
-        bytes = file.readAll();
     }
-    auto parsed = drift::readProjectFile(bytes);
-    if (!parsed)
-        return std::unexpected(parsed.error());
     *out = std::move(parsed->project);
     if (!remap.isEmpty())
         ProjectFileController::remapPaths(*out, remap);

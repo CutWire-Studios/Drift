@@ -1,6 +1,7 @@
 #include "engine/addons/AddonRegistry.h"
 
 #include "core/base/Json.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -227,8 +228,7 @@ QString addonsDir()
 {
     if (!g_addonsDirOverride.isEmpty())
         return g_addonsDirOverride;
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return QDir(base).filePath(QStringLiteral("addons"));
+    return storage::dir(storage::Location::Addons);
 }
 
 QString addonInstallDir(const QString &id)

@@ -6,6 +6,7 @@
 #include "app/editor/AppControllerDetail.h"
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/editor/PreferencesController.h"
+#include "app/editor/StorageController.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/vision/DepthController.h"
@@ -56,6 +57,7 @@
 #include "core/interchange/TimelineExporter.h"
 #include "playback/PlaybackEngine.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/editor/ProjectFolderController.h"
 #include "ui/preview/PreviewController.h"
 #include "ui/theme/ThemeManager.h"
 #include "engine/render3d/scene/EditorView3d.h"
@@ -785,7 +787,7 @@ QJsonObject McpDispatcher::opSetCameraLens(const SetCameraLensArgs &args)
     const int track = state.track;
     const int index = state.clip;
     if (args.focus_on) {
-        const ClipRefArgs targetRef{.clip = *args.focus_on, .track = {}, .index = {}};
+        const ClipRefArgs targetRef{.clip = args.focus_on, .track = {}, .index = {}};
         const ClipRef ref = resolveClip(targetRef);
         if (!ref.valid())
             return clipRefError(targetRef);
@@ -4461,6 +4463,83 @@ QJsonObject McpDispatcher::opClearCache(const ProjectNoArgs &)
     return m_controller->mcp()->clearCache();
 }
 
+// The storage view's rows, once `storage` is idle; it measures and clears on a worker.
+static bool awaitStorage(StorageController *storage, int timeoutMs)
+{
+    if (!storage->busy())
+        return true;
+    QEventLoop loop;
+    QTimer::singleShot(timeoutMs, &loop, &QEventLoop::quit);
+    QObject::connect(storage, &StorageController::busyChanged, &loop, [&] {
+        if (!storage->busy())
+            loop.quit();
+    });
+    loop.exec();
+    return !storage->busy();
+}
+
+static QJsonObject storageReply(const StorageController &storage)
+{
+    QJsonArray rows;
+    for (const drift::StorageCategory &row : storage.categories()) {
+        rows.append(QJsonObject{{QStringLiteral("id"), row.id},
+                                {QStringLiteral("name"), row.name},
+                                {QStringLiteral("description"), row.description},
+                                {QStringLiteral("bytes"), row.bytes},
+                                {QStringLiteral("share"), row.share},
+                                {QStringLiteral("clearable"), StorageController::clearableIds().contains(row.id)}});
+    }
+    QJsonObject reply{{QStringLiteral("total_bytes"), storage.totalBytes()}, {QStringLiteral("categories"), rows}};
+    if (!storage.unusedBlocked().isEmpty())
+        reply.insert(QStringLiteral("unused_blocked"), storage.unusedBlocked());
+    return reply;
+}
+
+QJsonObject McpDispatcher::opStorageUsage(const ProjectNoArgs &)
+{
+    constexpr int kTimeoutMs = 120000;
+    StorageController *storage = m_controller->storage();
+    if (awaitStorage(storage, kTimeoutMs))
+        storage->refresh();
+    if (!awaitStorage(storage, kTimeoutMs))
+        return err("timeout", QStringLiteral("Storage is still being measured or cleared; call again later"));
+    return ok(storageReply(*storage));
+}
+
+QJsonObject McpDispatcher::opClearStorage(const ClearStorageArgs &args)
+{
+    const QStringList known = StorageController::clearableIds();
+    QStringList ids;
+    for (const QString &id : args.categories) {
+        if (!known.contains(id))
+            return err("bad_args", QStringLiteral("'%1' cannot be cleared; categories: %2")
+                                       .arg(id, known.join(QStringLiteral(", "))));
+        ids.append(id);
+    }
+    StorageController *storage = m_controller->storage();
+    // The Storage page may be measuring.
+    if (!awaitStorage(storage, 120000))
+        return err("busy", QStringLiteral("Storage is still being measured or cleared; try again later"));
+    qint64 freed = 0;
+    QStringList problems;
+    QObject scope;
+    bool done = false;
+    QObject::connect(storage, &StorageController::clearFinished, &scope,
+                     [&](qint64 bytes, const QStringList &reasons) {
+                         freed = bytes;
+                         problems = reasons;
+                         done = true;
+                     });
+    if (const QString refusal = storage->clear(ids); !refusal.isEmpty())
+        return err("busy", refusal);
+    if (!awaitStorage(storage, 600000) || !done)
+        return err("timeout", QStringLiteral("Still clearing; storage_usage answers when it is done"));
+    QJsonObject reply = storageReply(*storage);
+    reply.insert(QStringLiteral("freed_bytes"), freed);
+    reply.insert(QStringLiteral("problems"), QJsonArray::fromStringList(problems));
+    return ok(reply);
+}
+
 QJsonObject McpDispatcher::opProjectLint(const ProjectLintArgs &args)
 {
     // projectfolder::lint reads a key/value object.
@@ -4512,6 +4591,21 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     const QString path = localPath(args.path);
     if (path.isEmpty())
         return err("bad_args", QStringLiteral("path required"));
+    return awaitProjectLoad([this, path] { m_controller->projectFile()->loadProject(QUrl::fromLocalFile(path)); },
+                            {{QStringLiteral("path"), path}});
+}
+
+QJsonObject McpDispatcher::opRestoreProjectBackup(const RestoreProjectBackupArgs &args)
+{
+    const QList<drift::BackupInfo> backups = m_controller->projectFile()->projectBackups();
+    if (std::ranges::none_of(backups, [&](const drift::BackupInfo &backup) { return backup.id == args.id; }))
+        return err("not_found", QStringLiteral("No backup %1 — see list_project_backups").arg(args.id));
+    return awaitProjectLoad([this, id = args.id] { m_controller->projectFile()->restoreBackup(id); },
+                            {{QStringLiteral("id"), args.id}});
+}
+
+QJsonObject McpDispatcher::awaitProjectLoad(const std::function<void()> &open, const QJsonObject &reply)
+{
     ProjectFileController *projectFile = m_controller->projectFile();
     if (projectFile->projectLoadPending())
         return err("busy", QStringLiteral("Another project is still opening"));
@@ -4530,7 +4624,7 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
                          message = text;
                          loop.quit();
                      });
-    projectFile->loadProject(QUrl::fromLocalFile(path));
+    open();
     if (projectFile->projectLoadPending()) {
         timeout.start(300000);
         loop.exec();
@@ -4555,8 +4649,14 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     const QStringList refreshing = refreshingIds(assetIds);
     if (!refreshing.isEmpty())
         waitImport(refreshing);
-    QJsonObject result = ok({{QStringLiteral("path"), path}});
+    QJsonObject result = ok(reply);
     addRefreshOutcome(result, refreshing);
+    if (const drift::ProjectLoadReport report = projectFile->loadReport(); !report.isEmpty()) {
+        result.insert(QStringLiteral("loadReport"),
+                      QJsonObject{{QStringLiteral("lost"), QJsonArray::fromStringList(report.lost)},
+                                  {QStringLiteral("repaired"), QJsonArray::fromStringList(report.repaired)},
+                                  {QStringLiteral("newer"), QJsonArray::fromStringList(report.newer)}});
+    }
     if (!projectFile->lastImportedFonts().isEmpty())
         result.insert(QStringLiteral("importedFonts"),
                       QJsonArray::fromStringList(projectFile->lastImportedFonts()));
@@ -4566,6 +4666,33 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     if (const QStringList waiting = procedural::waitingForPermission(); !waiting.isEmpty())
         result.insert(QStringLiteral("scenesWaitingForPermission"), QJsonArray::fromStringList(waiting));
     return result;
+}
+
+QJsonObject McpDispatcher::opSaveProjectAsFolder(const SaveProjectAsFolderArgs &args)
+{
+    const QString parent = localPath(args.parent);
+    if (parent.isEmpty() || args.name.trimmed().isEmpty())
+        return err("bad_args", QStringLiteral("parent and name required"));
+    ProjectFileController *project = m_controller->projectFile();
+    if (project->projectLoadPending())
+        return err("busy", QStringLiteral("A project is still opening"));
+    project->folder()->saveAsFolder(QUrl::fromLocalFile(parent), args.name);
+    // The controller reports a refusal or a failed write only through the status message.
+    if (m_controller->lastMessageSeverity() == QLatin1String("error"))
+        return err("save_failed", m_controller->lastMessage());
+    return ok({{QStringLiteral("path"), project->folder()->folderPath()}});
+}
+
+QJsonObject McpDispatcher::opListProjectBackups(const ProjectNoArgs &)
+{
+    QJsonArray backups;
+    const QList<drift::BackupInfo> entries = m_controller->projectFile()->projectBackups();
+    for (const drift::BackupInfo &backup : entries) {
+        backups.append(QJsonObject{{QStringLiteral("id"), backup.id},
+                                   {QStringLiteral("savedAt"), backup.savedAt.toString(Qt::ISODate)},
+                                   {QStringLiteral("size"), backup.size}});
+    }
+    return ok({{QStringLiteral("backups"), backups}});
 }
 
 QJsonObject McpDispatcher::opNewProject(const NewProjectArgs &args)
@@ -4771,11 +4898,14 @@ QJsonObject McpDispatcher::opSetUiPreferences(const SetUiPreferencesArgs &args)
         m_controller->playback()->setUseProxies(*args.useProxies);
     if (args.proxySize)
         m_controller->playback()->setProxySize(*args.proxySize);
+    if (args.audioScrubbing)
+        m_controller->playback()->setAudioScrubbing(*args.audioScrubbing);
     return ok({
         {QStringLiteral("useProxies"), m_controller->playback()->useProxies()},
         {QStringLiteral("proxySize"), m_controller->playback()->proxySize()},
         {QStringLiteral("proxyLocation"), m_controller->preferences()->proxyLocation()},
         {QStringLiteral("proxyFolder"), m_controller->preferences()->proxyFolder()},
+        {QStringLiteral("audioScrubbing"), m_controller->playback()->audioScrubbing()},
         {QStringLiteral("agentNotifications"), m_controller->preferences()->agentNotifications()},
         {QStringLiteral("proxySuggestion"), m_controller->preferences()->proxySuggestion()},
         {QStringLiteral("autoKey"), m_controller->recordKeyframes()},

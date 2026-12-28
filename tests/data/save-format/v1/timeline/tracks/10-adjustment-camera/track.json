@@ -1,0 +1,38 @@
+{
+  "$type": "track",
+  "$version": 1,
+  "id": "t-camera",
+  "type": "adjustment",
+  "name": "camera",
+  "adjustmentScope": "camera",
+  "clipDisplay": "both",
+  "clips": [
+    {
+      "id": "c-camera",
+      "type": "adjustment",
+      "name": "Clip c-camera",
+      "adjustmentKind": "camera",
+      "assetId": "",
+      "linkId": "",
+      "linkLoose": false,
+      "linkedClipId": "",
+      "path": "",
+      "sourceVideoClipId": "",
+      "srcInUs": 0,
+      "srcOutUs": 1000000,
+      "timelineDurationUs": 1000000,
+      "timelineStartUs": 0
+    }
+  ],
+  "heightScale": 1,
+  "hidden": false,
+  "lanesCollapsed": false,
+  "locked": false,
+  "muted": false,
+  "pan": 0,
+  "parentTrackId": "",
+  "showChannelWaveforms": false,
+  "solo": false,
+  "transitions": [],
+  "volume": 1
+}

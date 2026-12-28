@@ -451,7 +451,10 @@ Places placesArg(lua_State *L, int i)
 {
     const ProceduralBuffer *b = toProceduralBuffer(L, i);
     luaL_argcheck(L, b && (b->kind == BufferKind::Vec3 || b->kind == BufferKind::Mat4), i, "must be a vec3 or mat4 buffer");
-    return b->kind == BufferKind::Vec3 ? Places{b->data.data(), 3, b->count()} : Places{b->data.data() + 12, 16, b->count()};
+    // An empty buffer's data() is null, which must not be offset.
+    if (b->kind == BufferKind::Vec3 || b->data.empty())
+        return {b->data.data(), 3, b->count()};
+    return {b->data.data() + 12, 16, b->count()};
 }
 
 float eased(float t, bool smooth) { return smooth ? t * t * (3.f - 2.f * t) : t; }
@@ -655,9 +658,8 @@ int cloneNoise(lua_State *L)
     for (int c = 0; c < 9; ++c)
         samples += e.amount[c] != 0.f && c == e.source(c);
     addProceduralWork(L, in.count() * samples * std::size_t(simplex ? 1 : octaves));
-    const float *places = in.data.data() + 12;
     applyEffect(in.data.data(), newMatrices(L, in.count()), in.count(), e, [&](std::size_t i, int c) {
-        const float *p = places + i * 16;
+        const float *p = in.data.data() + i * 16 + 12;
         // Far apart, so the channels differ, and off the lattice, where Perlin noise is 0: a grid whose
         // spacing is a multiple of 1 / freq would not move.
         const float x = p[0] * freq + offset[0] + float(c + 1) * 31.416f, y = p[1] * freq + offset[1] + float(c + 1) * 17.853f,

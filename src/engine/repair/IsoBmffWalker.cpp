@@ -16,6 +16,9 @@ namespace {
 constexpr int64_t kMaxIndexBox = 512LL << 20;
 // Upper bound on samples taken from one table, so a corrupt count can't allocate gigabytes.
 constexpr uint32_t kMaxSamples = 50'000'000;
+// Decode times start each run at most here, so one run of kMaxSamples 32-bit durations (under 2^58)
+// and a composition offset cannot overflow.
+constexpr int64_t kMaxDecodeTime = INT64_MAX / 2;
 
 uint32_t rd32(const uint8_t *p)
 {
@@ -95,6 +98,9 @@ BoxView findChild(const uint8_t *p, size_t n, uint32_t type)
 struct SampleTables
 {
     std::vector<uint32_t> sizes;
+    // A constant stsz size is not expanded into `sizes`: its count costs no bytes in the file.
+    uint32_t fixedSize = 0;
+    uint32_t sampleCount = 0;
     std::vector<uint64_t> chunkOffsets;
     struct ChunkRun { uint32_t firstChunk, samplesPerChunk; };
     std::vector<ChunkRun> chunkRuns;
@@ -128,13 +134,16 @@ void parseSampleTables(const BoxView &stbl, SampleTables &t, TrackIndex &track)
         } else if (b.type == fourcc("stsz") && n >= 12) {
             const uint32_t fixed = rd32(p + 4);
             const uint32_t count = std::min<uint32_t>(rd32(p + 8), kMaxSamples);
+            t.fixedSize = fixed;
+            t.sizes.clear();
             if (fixed != 0) {
-                t.sizes.assign(count, fixed);
+                t.sampleCount = count;
             } else {
                 const size_t avail = std::min<size_t>(count, (n - 12) / 4);
                 t.sizes.resize(avail);
                 for (size_t i = 0; i < avail; ++i)
                     t.sizes[i] = rd32(p + 12 + 4 * i);
+                t.sampleCount = uint32_t(avail);
             }
         } else if (b.type == fourcc("stz2") && n >= 12) {
             const int field = p[7];
@@ -142,6 +151,8 @@ void parseSampleTables(const BoxView &stbl, SampleTables &t, TrackIndex &track)
             if (field != 4 && field != 8 && field != 16)
                 return;
             const size_t avail = std::min<size_t>(count, ((n - 12) * 8) / size_t(field));
+            t.fixedSize = 0;
+            t.sampleCount = uint32_t(avail);
             t.sizes.resize(avail);
             for (size_t i = 0; i < avail; ++i) {
                 if (field == 16)
@@ -257,16 +268,30 @@ struct TrackState
     uint32_t trexDuration = 0, trexSize = 0, trexFlags = 0;
 };
 
+// Counts claimed by the file can be far larger than the file, so they saturate.
+void addCount(int &v, int64_t n)
+{
+    v = int(std::min<int64_t>(v + n, INT_MAX));
+}
+
+// Every box and every sample takes at least one byte and they do not share them, so a file never
+// yields more spans than it has bytes. Corrupt tables that point many samples at the same data
+// would otherwise grow without regard to the size of the file.
+bool spansFull(const std::vector<Span> &spans, int64_t fileSize)
+{
+    return int64_t(spans.size()) >= fileSize;
+}
+
 void addSample(TrackState &tr, std::vector<Span> &spans, int64_t offset, int64_t size, int64_t pts,
                bool sync, int64_t fileSize, int &missing)
 {
     if (size <= 0)
         return;
     const bool video = tr.info.handler == fourcc("vide");
-    if (offset >= fileSize) {
-        ++missing;
+    if (offset >= fileSize || spansFull(spans, fileSize)) {
+        addCount(missing, 1);
         if (video)
-            ++tr.frame;
+            addCount(tr.frame, 1);
         return;
     }
     Span s;
@@ -284,7 +309,8 @@ void addSample(TrackState &tr, std::vector<Span> &spans, int64_t offset, int64_t
         }
         tr.maxPts = std::max(tr.maxPts, pts);
         s.gop = tr.gop;
-        s.frame = tr.frame++;
+        s.frame = tr.frame;
+        addCount(tr.frame, 1);
     } else if (tr.info.handler == fourcc("soun")) {
         s.kind = SpanKind::Audio;
     } else {
@@ -298,29 +324,60 @@ void addSample(TrackState &tr, std::vector<Span> &spans, int64_t offset, int64_t
 void expandMoovTrack(TrackState &tr, const SampleTables &t, std::vector<Span> &spans, int64_t fileSize,
                      int &missing, const std::atomic<bool> *cancel)
 {
-    const size_t sampleCount = t.sizes.size();
+    const size_t sampleCount = t.sampleCount;
     tr.info.samples = int(sampleCount);
     size_t sample = 0;
     size_t sttsRun = 0, sttsLeft = t.timeToSample.empty() ? 0 : t.timeToSample[0].count;
     size_t cttsRun = 0, cttsLeft = t.compositionOffsets.empty() ? 0 : t.compositionOffsets[0].count;
     size_t syncAt = 0;
+    size_t chunkRun = 0;
+    uint32_t perChunk = 0;
     int64_t dts = 0;
+
+    // Steps a run-length table over `count` samples and returns the sum of their values.
+    auto skipRuns = [](const std::vector<SampleTables::DeltaRun> &runs, size_t &run, size_t &left,
+                       size_t count) {
+        int64_t sum = 0;
+        while (count > 0) {
+            while (left == 0 && run + 1 < runs.size())
+                left = runs[++run].count;
+            if (left == 0)
+                break;
+            const size_t step = std::min(left, count);
+            sum += runs[run].delta * int64_t(step);
+            left -= step;
+            count -= step;
+        }
+        return sum;
+    };
 
     for (size_t chunk = 0; chunk < t.chunkOffsets.size() && sample < sampleCount; ++chunk) {
         if (cancel && cancel->load(std::memory_order_relaxed))
             return;
         // The run that covers this (1-based) chunk number.
-        uint32_t perChunk = 0;
-        for (const auto &run : t.chunkRuns) {
-            if (run.firstChunk <= chunk + 1)
-                perChunk = run.samplesPerChunk;
-            else
-                break;
-        }
+        while (chunkRun < t.chunkRuns.size() && t.chunkRuns[chunkRun].firstChunk <= chunk + 1)
+            perChunk = t.chunkRuns[chunkRun++].samplesPerChunk;
         if (perChunk == 0)
             break;
-        int64_t offset = int64_t(t.chunkOffsets[chunk]);
+        int64_t offset = int64_t(std::min(t.chunkOffsets[chunk], uint64_t(fileSize)));
         for (uint32_t i = 0; i < perChunk && sample < sampleCount; ++i, ++sample) {
+            if (offset >= fileSize || spansFull(spans, fileSize)) {
+                // None of the rest of the chunk can be mapped, so count it in one go.
+                const size_t left = std::min<size_t>(perChunk - i, sampleCount - sample);
+                size_t present = left;
+                if (t.fixedSize == 0) {
+                    const auto from = t.sizes.begin() + std::ptrdiff_t(sample);
+                    present -= size_t(std::count(from, from + std::ptrdiff_t(left), 0u));
+                }
+                addCount(missing, int64_t(present));
+                if (tr.info.handler == fourcc("vide"))
+                    addCount(tr.frame, int64_t(present));
+                dts += skipRuns(t.timeToSample, sttsRun, sttsLeft, left);
+                skipRuns(t.compositionOffsets, cttsRun, cttsLeft, left);
+                sample += left;
+                break;
+            }
+            const uint32_t size = t.fixedSize != 0 ? t.fixedSize : t.sizes[sample];
             int64_t delta = 0;
             while (sttsLeft == 0 && sttsRun + 1 < t.timeToSample.size())
                 sttsLeft = t.timeToSample[++sttsRun].count;
@@ -340,8 +397,8 @@ void expandMoovTrack(TrackState &tr, const SampleTables &t, std::vector<Span> &s
                 ++syncAt;
             if (syncAt < t.syncSamples.size() && t.syncSamples[syncAt] == sample + 1)
                 sync = true;
-            addSample(tr, spans, offset, t.sizes[sample], dts + cto, sync, fileSize, missing);
-            offset += t.sizes[sample];
+            addSample(tr, spans, offset, size, dts + cto, sync, fileSize, missing);
+            offset += size;
             dts += delta;
         }
     }
@@ -428,7 +485,7 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
         int64_t base = moofOffset;
         if (flags & 0x1) {
             if (at + 8 <= tfhd.size)
-                base = int64_t(rd64(tfhd.data + at));
+                base = int64_t(std::min(rd64(tfhd.data + at), uint64_t(fileSize)));
             at += 8;
         }
         field32(0x2, 0); // sample description index
@@ -440,7 +497,7 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
         int64_t dts = 0;
         const BoxView tfdt = findChild(traf.data, traf.size, fourcc("tfdt"));
         if (tfdt.data && tfdt.size >= 8)
-            dts = tfdt.data[0] == 1 && tfdt.size >= 12 ? int64_t(rd64(tfdt.data + 4)) : rd32(tfdt.data + 4);
+            dts = tfdt.data[0] == 1 && tfdt.size >= 12 ? int64_t(std::min(rd64(tfdt.data + 4), uint64_t(kMaxDecodeTime))) : rd32(tfdt.data + 4);
 
         int64_t cursor = base;
         forEachChild(traf.data, traf.size, [&](const BoxView &trun) {
@@ -449,6 +506,7 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
             const uint32_t tf = rd32(trun.data) & 0xffffff;
             const bool signedCto = trun.data[0] == 1;
             const uint32_t count = std::min<uint32_t>(rd32(trun.data + 4), kMaxSamples);
+            dts = std::min(dts, kMaxDecodeTime);
             size_t q = 8;
             if (tf & 0x1) {
                 if (q + 4 > trun.size)
@@ -469,18 +527,17 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
             for (uint32_t i = 0; i < count; ++i) {
                 if (perSample && q + perSample > trun.size)
                     break;
-                if (!perSample && cursor >= fileSize) {
-                    // The rest of the run is past the end of the file and all alike, so count it
-                    // in one go: with no per-sample fields the count is bounded by nothing in the
-                    // file, and a corrupt one claims millions of samples per trun.
+                if (!perSample && (defSize == 0 || cursor >= fileSize || spansFull(spans, fileSize))) {
+                    // The rest of the run cannot be mapped and is all alike, so count it in one
+                    // go: with no per-sample fields the count is bounded by nothing in the file,
+                    // and a corrupt one claims millions of samples per trun.
                     const int64_t left = count - i;
-                    auto add = [left](int &v) { v = int(std::min<int64_t>(v + left, INT_MAX)); };
                     if (defSize > 0) {
-                        add(missing);
+                        addCount(missing, left);
                         if (tr.info.handler == fourcc("vide"))
-                            add(tr.frame);
+                            addCount(tr.frame, left);
                     }
-                    add(tr.info.samples);
+                    addCount(tr.info.samples, left);
                     dts += int64_t(defDuration) * left;
                     break;
                 }
@@ -504,7 +561,7 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
                 else
                     sync = i == 0; // no flags anywhere: fragments start on a keyframe
                 addSample(tr, spans, cursor, size, dts + cto, sync, fileSize, missing);
-                ++tr.info.samples;
+                addCount(tr.info.samples, 1);
                 cursor += size;
                 dts += duration;
             }

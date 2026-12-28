@@ -8,8 +8,7 @@
 #include <QStringList>
 
 // One description of every file in a project folder. It drives the JSON Schemas written to
-// .drift/schema/, the unknown-key and type checks of the lint, the hover text of `drift --lsp` and the
-// sidecar split of the folder reader (ProjectFormat.h). A test checks it against what Project::toJson
+// .drift/schema/, the unknown-key and type checks of the lint and the hover text of `drift --lsp`. A test checks it against what Project::toJson
 // actually writes, so a key added to the format without a line here fails the build.
 namespace drift::projdir {
 
@@ -41,7 +40,7 @@ const QList<KindDesc> &kindDescriptions();
 const KindDesc *kindDescription(const QString &kind);
 
 // Which kind a file path (relative to the folder) holds; empty for files the format doesn't own.
-// Sidecars answer "sidecar.<group>".
+// The same names as the part types (parts/PartTypes.h), so "effects" for a track's effects.json.
 QString kindForPath(const QString &relPath);
 
 // Draft 2020-12 schema for one kind. Clips live inside the track (and sequence-track) schemas.

@@ -59,10 +59,4 @@ private:
     std::unique_ptr<Impl> d;
 };
 
-// <AppDataLocation>/mattes, created on demand.
-QString matteCacheDir();
-
-// A fresh, unused absolute path inside matteCacheDir().
-QString newMattePath();
-
 } // namespace drift

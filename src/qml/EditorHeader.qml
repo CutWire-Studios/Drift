@@ -62,7 +62,7 @@ Item {
 
     function closeTopDialog() {
         const dialogs = [unsavedDialog, exportDialogLoader.item, exportProgressDialogLoader.item,
-                         projectPropertiesDialogLoader.item, projectHealthDialogLoader.item, agentAccessDialog, videoSizeDialogLoader.item, bakesDialogLoader.item, renderQueueDialogLoader.item,
+                         projectPropertiesDialogLoader.item, projectHealthDialogLoader.item, restoreVersionDialogLoader.item, agentAccessDialog, videoSizeDialogLoader.item, bakesDialogLoader.item, renderQueueDialogLoader.item,
                          languageChooserDialogLoader.item, packageProgressDialog]
         for (var i = 0; i < dialogs.length; ++i) {
             const d = dialogs[i]
@@ -139,35 +139,6 @@ Item {
         return !EditorState.projectFile.hasUnsavedChanges
     }
 
-    // Raw document JSON: an export, not a project file. Always asks for a path and leaves the
-    // current .drift association untouched.
-    function saveProjectJson() {
-        var url = FileDialogs.saveFile(qsTr("Save Project JSON"),
-                                       [qsTr("JSON document (*.json)")],
-                                       EditorState.projectFile.projectName, "json", "",
-                                       ["application/json"])
-        if (url != "")
-            EditorState.projectFile.saveProjectJson(url)
-    }
-
-    // Inverse of saveProjectJson. Confirms unsaved work like Open, because it replaces the
-    // timeline. The JSON does not become the current project path.
-    //
-    // loadProjectJson() itself rejects a second call while another load is still in
-    // flight (see AppController::beginProjectLoad), so this check only saves the user a
-    // trip through the file dialog for a request the backend would refuse anyway.
-    function openProjectJson() {
-        if (ShellBridge.main.rejectIfProjectOpenPending())
-            return
-        root.confirmIfDirty(function () {
-            var url = FileDialogs.openFile(qsTr("Open Project JSON"),
-                                           [qsTr("JSON document (*.json)")],
-                                           ["application/json"])
-            if (url != "")
-                EditorState.projectFile.loadProjectJson(url)
-        })
-    }
-
     // A project as a folder of JSON files that editors and agents can change on disk.
     function openProjectFolder() {
         if (ShellBridge.main.rejectIfProjectOpenPending())
@@ -183,6 +154,12 @@ Item {
         var url = FileDialogs.openDirectory(qsTr("Choose where to create the project folder"))
         if (url != "")
             EditorState.projectFile.folder.saveAsFolder(url, EditorState.projectFile.projectName)
+    }
+
+    function openRestoreVersion() {
+        if (ShellBridge.main.rejectIfProjectOpenPending())
+            return
+        restoreVersionDialogLoader.ensure().openDialog()
     }
 
     function exportDriftBundle() {
@@ -323,6 +300,17 @@ Item {
         sourceComponent: Component { ProjectPropertiesDialog { } }
     }
 
+    LazyLoader {
+        id: restoreVersionDialogLoader
+        sourceComponent: Component {
+            RestoreVersionDialog {
+                onRestoreRequested: (id) => root.confirmIfDirty(function () {
+                    EditorState.projectFile.restoreBackup(id)
+                })
+            }
+        }
+    }
+
     PackageProgressDialog {
         id: packageProgressDialog
     }
@@ -406,8 +394,7 @@ Item {
                 onExportRequested: root.exportVideo()
                 onRenderQueueRequested: root.openRenderQueue()
                 onPackageRequested: root.packageProject()
-                onSaveJsonRequested: root.saveProjectJson()
-                onOpenJsonRequested: root.openProjectJson()
+                onRestoreVersionRequested: root.openRestoreVersion()
                 onOpenFolderRequested: root.openProjectFolder()
                 onSaveFolderRequested: root.saveProjectAsFolder()
                 onExportBundleRequested: root.exportDriftBundle()

@@ -1,13 +1,15 @@
 #include "app/farm/TemplateBatch.h"
 
 #include "app/farm/RenderQueue.h"
+#include "core/project/Project.h"
 #include "core/project/folder/ProjectLint.h"
 #include "engine/projdir/ProjectTemplate.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/project/ProjectBundle.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 
 namespace drift::farm {
@@ -76,10 +78,15 @@ TemplateBatchResult queueTemplateBatch(RenderQueue &queue, const TemplateBatch &
             result.failures.append(QStringLiteral("row %1: %2").arg(row).arg(formatProblems(expanded.problems).trimmed()));
             continue;
         }
-        const QString snapshot = scratch.filePath(QStringLiteral("row-%1.json").arg(row));
+        const auto project = drift::Project::fromJson(expanded.doc);
+        if (!project) {
+            result.failures.append(QStringLiteral("row %1: %2").arg(row).arg(project.error()));
+            continue;
+        }
+        const QString snapshot = scratch.filePath(QStringLiteral("row-%1.drift").arg(row));
+        const auto document = drift::bundle::writeDocument(*project);
         QFile file(snapshot);
-        if (!file.open(QIODevice::WriteOnly)
-            || file.write(QJsonDocument(expanded.doc).toJson(QJsonDocument::Compact)) < 0) {
+        if (!document || !file.open(QIODevice::WriteOnly) || file.write(*document) != document->size()) {
             result.failures.append(QStringLiteral("row %1: cannot write the project snapshot").arg(row));
             continue;
         }

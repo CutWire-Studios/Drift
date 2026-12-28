@@ -1,6 +1,7 @@
 #include "engine/projdir/ProjectLsp.h"
 
 #include "core/project/folder/ProjectSchema.h"
+#include "core/project/parts/PartTypes.h"
 
 #include <QDir>
 #include <QFile>
@@ -177,6 +178,8 @@ QString ProjectLsp::hoverText(const QString &relPath, const KeyAt &at)
 {
     QString kindName = kindForPath(relPath);
     if (kindName == QLatin1String("track") && at.path == QStringList{QStringLiteral("clips")})
+        kindName = QStringLiteral("clip");
+    else if (parts::findClipFeature(kindName) && at.path.size() == 2 && at.path.first() == QLatin1String("clips"))
         kindName = QStringLiteral("clip");
     else if (!at.path.isEmpty())
         return {};

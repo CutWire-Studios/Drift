@@ -673,6 +673,7 @@ private slots:
     void panLawIsUnityAtCentreAndSilencesOneSide();
     void retimedAudioLengthTracksTimeline();
     void retimedAudioSurvivesBlockSizeChanges();
+    void retimedAudioIsAudibleInShortGrains();
     void reversedRetimedAudioIsNotSilent();
     void rampedSpeedCurveRetimesAudioClip();
     void clipAudioRetimerStreamsSyntheticSource();
@@ -18249,6 +18250,32 @@ void EngineTest::retimedAudioSurvivesBlockSizeChanges()
     }
 }
 
+// Audio scrubbing plays a clip in 80 ms pieces at jumping positions. The stretcher re-primes at each
+// jump, and must have sound from the first block instead of spending the piece on priming.
+void EngineTest::retimedAudioIsAudibleInShortGrains()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = makeToneAudio(dir);
+    if (path.isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+
+    drift::Project project = makeRetimedToneProject(path, 0.5, false);
+    AudioMixer mixer;
+    mixer.setProject(&project);
+
+    constexpr int kFrames = 480;
+    QVector<float> buffer(kFrames * 2);
+    for (const drift::TimeUs startUs : {1'000'000, 1'040'000, 3'000'000, 500'000}) {
+        ClipReaderPool::instance().resetAudioStreams();
+        for (int b = 0; b < 8; ++b) {
+            mixer.mix(startUs + static_cast<drift::TimeUs>(b) * kFrames * drift::kUsPerSecond / kToneRate, kFrames, kToneRate, buffer.data());
+            QVERIFY2(blockRms(buffer, kFrames) > 0.02,
+                     qPrintable(QStringLiteral("block %1 at %2 us").arg(b).arg(startUs)));
+        }
+    }
+}
+
 // An audio adjustment on a nested lane reaches the mix through the clips it modifies, exactly the
 // way a video lane folds into a clip's layer pass. A standalone one is the master bus instead.
 void EngineTest::audioAdjustmentLanesAndMasterBus()
@@ -26161,7 +26188,11 @@ void EngineTest::lensKeepsPremultipliedEdgesOnTransparency()
                 ++fringe;
                 // The passes store premultiplied 8-bit colour, one step of which is 255 / alpha here.
                 const int step = 255 / qAlpha(p);
-                if (ownColour && (qRed(p) < 245 || std::abs(qGreen(p) - 40) > 4 + step || qBlue(p) > 4 + step))
+                // The gather and the mix round by half a step each. The bilinear fetch between them loses up to
+                // 0.75 more in x and in y where llvmpipe has no SSSE3 (aarch64): it blends 8-bit values at
+                // quarter weights and truncates. All of it is towards the dark: 2.5 steps.
+                const int green = qGreen(p) - 40;
+                if (ownColour && (qRed(p) < 245 || green > 4 + step || green < -4 - 3 * step || qBlue(p) > 4 + step))
                     QFAIL(qPrintable(QStringLiteral("%1 at %2,%3: %4").arg(what).arg(x).arg(y).arg(QColor::fromRgba(p).name(QColor::HexArgb))));
             }
         }

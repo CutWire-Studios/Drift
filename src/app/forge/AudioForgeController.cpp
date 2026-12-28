@@ -15,6 +15,7 @@
 #include "engine/audio/dsp/graph/AudioGraph.h"
 #include "engine/audio/dsp/graph/PedalCatalog.h"
 #include "app/online/addons/AddonManager.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -39,11 +40,6 @@ constexpr drift::TimeUs kLoopSpanUs = 4'000'000;
 constexpr qint64 kMaxIrBytes = 16 * 1024 * 1024;
 const QString kWorkspaceId = QStringLiteral("audio-forge");
 const QString kPackageKind = QStringLiteral("audio_effect");
-
-QString rootDir()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-}
 
 QString clipLabel(const drift::Clip &c)
 {
@@ -914,7 +910,7 @@ ForgeResult AudioForgeController::exportFolder(const QUrl &url)
 
 QString AudioForgeController::projectDir(const QString &id) const
 {
-    return rootDir() + QStringLiteral("/forge-projects/") + id;
+    return QDir(drift::storage::dir(drift::storage::Location::ForgeProjects)).filePath(id);
 }
 
 bool AudioForgeController::open(const QString &pathOrId)
@@ -972,7 +968,7 @@ void AudioForgeController::refreshRecent()
         ForgeRecentProject data;
     };
     QList<Entry> found;
-    const QDir root(rootDir() + QStringLiteral("/forge-projects"));
+    const QDir root(drift::storage::dir(drift::storage::Location::ForgeProjects));
     for (const QString &id : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         QFile file(root.filePath(id + QStringLiteral("/forge.json")));
         if (!file.open(QIODevice::ReadOnly))

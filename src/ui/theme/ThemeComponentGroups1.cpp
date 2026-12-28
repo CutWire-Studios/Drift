@@ -1391,6 +1391,50 @@ void ThemeGroupStartScreenProjectRow::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupStorageUsageView::ThemeGroupStorageUsageView(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupStorageUsageView::keys() const
+{
+    return {
+        QStringLiteral("addons"),
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundMuted"),
+        QStringLiteral("otherCache"),
+        QStringLiteral("otherData"),
+        QStringLiteral("projectData"),
+        QStringLiteral("renderCache"),
+        QStringLiteral("reversed"),
+        QStringLiteral("rowHover"),
+        QStringLiteral("rowRadius"),
+        QStringLiteral("thumbnails"),
+        QStringLiteral("track"),
+        QStringLiteral("unusedProjects"),
+    };
+}
+
+void ThemeGroupStorageUsageView::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_addons, group.value(QStringLiteral("addons")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    dirty |= assign(m_otherCache, group.value(QStringLiteral("otherCache")));
+    dirty |= assign(m_otherData, group.value(QStringLiteral("otherData")));
+    dirty |= assign(m_projectData, group.value(QStringLiteral("projectData")));
+    dirty |= assign(m_renderCache, group.value(QStringLiteral("renderCache")));
+    dirty |= assign(m_reversed, group.value(QStringLiteral("reversed")));
+    dirty |= assign(m_rowHover, group.value(QStringLiteral("rowHover")));
+    dirty |= assign(m_rowRadius, group.value(QStringLiteral("rowRadius")));
+    dirty |= assign(m_thumbnails, group.value(QStringLiteral("thumbnails")));
+    dirty |= assign(m_track, group.value(QStringLiteral("track")));
+    dirty |= assign(m_unusedProjects, group.value(QStringLiteral("unusedProjects")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupTextInspectorSpacingSection::ThemeGroupTextInspectorSpacingSection(QObject *parent)
     : QObject(parent)
 {

@@ -162,10 +162,6 @@ class PreferencesController : public QObject
     Q_PROPERTY(QStringList recentTitleTemplates READ recentTitleTemplates NOTIFY recentTitleTemplatesChanged FINAL)
     // Font families last applied through the font picker, newest first, at most 8. QSettings("text/recentFonts").
     Q_PROPERTY(QStringList recentFonts READ recentFonts NOTIFY recentFontsChanged FINAL)
-    // Size of the cache folder, minus the subfolders a live disk cache owns. refreshCacheSize and
-    // clearCache run off the GUI thread; cacheBusy is true while either is in flight.
-    Q_PROPERTY(qint64 cacheSizeBytes READ cacheSizeBytes NOTIFY cacheSizeChanged FINAL)
-    Q_PROPERTY(bool cacheBusy READ cacheBusy NOTIFY cacheSizeChanged FINAL)
     Q_PROPERTY(QString cacheLocation READ cacheLocation NOTIFY cacheLocationChanged FINAL)
     Q_PROPERTY(bool cacheLocationCustom READ cacheLocationCustom NOTIFY cacheLocationChanged FINAL)
     Q_PROPERTY(bool cacheLocationPendingRestart READ cacheLocationPendingRestart NOTIFY cacheLocationChanged FINAL)
@@ -363,15 +359,11 @@ public:
     void setPreferHardwareExport(bool enabled);
     Q_INVOKABLE void resetPerformanceDefaults();
 
-    qint64 cacheSizeBytes() const { return m_cacheSizeBytes; }
-    bool cacheBusy() const { return m_cacheBusy; }
     QString cacheLocation() const;
     bool cacheLocationCustom() const;
     bool cacheLocationPendingRestart() const;
     Q_INVOKABLE void setCacheLocation(const QUrl &folder);
     Q_INVOKABLE void resetCacheLocation();
-    Q_INVOKABLE void refreshCacheSize();
-    Q_INVOKABLE void clearCache();
 
     QString uiLanguage() const { return m_uiLanguage; }
     QList<drift::UiLanguage> uiLanguages() const;
@@ -467,7 +459,6 @@ signals:
     void recentTransitionsChanged();
     void recentTitleTemplatesChanged();
     void recentFontsChanged();
-    void cacheSizeChanged();
     void cacheLocationChanged();
     void uiLanguageChanged();
     void quickSetupCompleted();
@@ -532,9 +523,6 @@ private:
     QStringList m_recentTransitions;
     QStringList m_recentTitleTemplates;
     QStringList m_recentFonts;
-    qint64 m_cacheSizeBytes = 0;
-    bool m_cacheBusy = false;
 
-    void runCacheJob(bool clear);
     void loadPerformanceSettings();
 };

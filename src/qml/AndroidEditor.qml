@@ -396,6 +396,9 @@ Item {
         case "saveAs":
             root.saveProjectAs()
             break
+        case "restoreVersion":
+            ShellBridge.main.openRestoreVersion()
+            break
         case "package":
             root.packageProject()
             break

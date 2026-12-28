@@ -3,10 +3,12 @@
 #include "core/project/clip/Clip.h"
 #include "core/base/Time.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QList>
 #include <QMutex>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <functional>
@@ -88,6 +90,9 @@ public:
     // Startup GC: removes stray .part files, then prunes the directory to maxBytes, oldest first.
     // Deleting a proxy that is still referenced is safe; the clip falls back to live decode.
     void sweep(qint64 maxBytes);
+    // Drops every render in reverseCacheDir() last written before `before`; sidecars are left alone.
+    // Returns the bytes freed and appends to `failed` what could not be deleted. Any thread.
+    qint64 clear(const QDateTime &before, QStringList *failed);
 
 #ifdef Q_OS_ANDROID
     // A phone's internal storage is shared with every other app and the user has no file manager
@@ -138,7 +143,7 @@ VideoRead resolveVideoRead(const Clip &clip, TimeUs timelineUs, bool allowPrevie
 // workers, where tearing down the proxy's worker would reopen the file every frame.
 QString videoReadPath(const Clip &clip, bool allowPreviewProxy = false);
 
-// <AppDataLocation>/reversed, created on demand. Mirrors matteCacheDir(). On Android it is
+// <AppDataLocation>/reversed, created on demand. On Android it is
 // <CacheLocation>/reversed instead — see the definition.
 QString reverseCacheDir();
 // A fresh, unused absolute path inside reverseCacheDir(). Never reuse a path: a ClipReader worker

@@ -14,6 +14,7 @@
 #include "app/mcp/ViewJson.h"
 #include "app/mcp/McpDetail.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QStandardPaths>
@@ -23,7 +24,7 @@ namespace drift::appcontroller_detail {
 
 bool isUserPackageDir(const QString &packageDir, const QString &subdir)
 {
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString appData = drift::storage::dir(drift::storage::Location::AppDataRoot);
     if (packageDir.isEmpty() || appData.isEmpty())
         return false;
     const QString root = QDir::cleanPath(QDir(appData).filePath(subdir)) + QLatin1Char('/');

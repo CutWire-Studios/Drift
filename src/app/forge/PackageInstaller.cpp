@@ -13,6 +13,7 @@
 #include "app/mcp/protocol/McpJson.h"
 #include "app/online/addons/AddonManager.h"
 #include "app/editor/AppController.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -70,7 +71,7 @@ std::optional<PackageKind> packageKindForAddon(const QString &subdir)
 
 QString userRoot(const PackageKind &kind)
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(kind.subdir);
+    return QDir(drift::storage::dir(drift::storage::Location::AppDataRoot)).filePath(kind.subdir);
 }
 
 bool isUserDir(const PackageKind &kind, const QString &packageDir)
@@ -321,8 +322,7 @@ QJsonObject exportDriftfx(const PackageKind &kind, const QJsonObject &args)
         {QStringLiteral("generator"), QStringLiteral("drift-mcp")},
     };
 
-    const QString fallbackDir =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("exports"));
+    const QString fallbackDir = drift::storage::dir(drift::storage::Location::Exports);
     const QString fallback = QDir(fallbackDir).filePath(folder + QStringLiteral(".driftfx"));
     QString requested = args.value(QStringLiteral("path")).toString().trimmed();
     if (requested.startsWith(QLatin1String("file:")))

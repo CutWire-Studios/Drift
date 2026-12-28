@@ -52,7 +52,10 @@ ShadowView shadowView(const ProceduralLight &light, const ShadowCasters &casters
         float farPlane = light.range > 0.f ? light.range : high.z() * (1.f + kPadding);
         if (!(farPlane > 1e-3f))
             farPlane = 1.f;
-        const float nearPlane = farPlane * 1e-3f;
+        // Halfway to the nearest caster, which leaves room for what vertex shaders displace. Depth crowds
+        // towards the far plane: with a near plane right at the light, what is left to tell surfaces apart
+        // there is less than Apple's software renderer is off by, and lit ones shadow themselves.
+        const float nearPlane = std::clamp(low.z() * 0.5f, farPlane * 1e-3f, farPlane * 0.5f);
         const float fov = std::min(2.f * light.cone + 0.05f, 2.9f);
         const float width = 2.f * std::tan(fov * 0.5f);
         out.proj.scale(1.f, -1.f, 1.f);

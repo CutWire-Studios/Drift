@@ -1,6 +1,7 @@
 #include "engine/encode/writers/MatteWriter.h"
 
 #include "engine/media/FfmpegPtr.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -258,25 +259,6 @@ void MatteWriter::abort()
     if (!d->tmpPath.isEmpty() && QFile::exists(d->tmpPath))
         QFile::remove(d->tmpPath);
     d->tmpPath.clear();
-}
-
-QString matteCacheDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("mattes"));
-    QDir().mkpath(dir);
-    return dir;
-}
-
-QString newMattePath()
-{
-    const QString dir = matteCacheDir();
-    if (dir.isEmpty())
-        return {};
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return QDir(dir).filePath(id + QStringLiteral(".mp4"));
 }
 
 } // namespace drift

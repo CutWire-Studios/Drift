@@ -31,6 +31,4 @@ void reloadLookCatalog(const QStringList &roots = {});
 // loads the catalog on first use.
 QString lookCubePathForId(const QString &id);
 
-QString userLooksDir();
-
 } // namespace drift

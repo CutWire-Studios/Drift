@@ -28,7 +28,7 @@ class Project;
 class AppController;
 
 // Range bakes for the open project, reached from QML as EditorState.bakes. Owns the project's
-// BakeFile (cacheRoot()/bakes/<projectPathKey(id)>.driftbake), runs bake jobs one at a time on the render
+// BakeFile (<cache>/bakes/<projectPathKey(id)>.driftbake), runs bake jobs one at a time on the render
 // lane, publishes the committed index to preview, and tells fresh bakes from stale ones by
 // comparing each bake's stored fingerprint with the project as it is now.
 class BakeController : public QObject
@@ -78,6 +78,9 @@ public:
     Q_INVOKABLE void cancelBake();
     Q_INVOKABLE void deleteBake(const QString &id);
     Q_INVOKABLE void deleteAllBakes();
+    // Deletes the open project's bake file with every bake in it. Returns the bytes freed, or -1 while
+    // a bake runs or when the file could not be deleted.
+    qint64 discardFile();
     Q_INVOKABLE qint64 estimateBytesPerMinute(int preset) const;
     // Stale bakes overlapping [startSeconds, endSeconds), in the same shape as `bakes`.
     Q_INVOKABLE QList<drift::BakeEntry> staleBakesIn(double startSeconds, double endSeconds);

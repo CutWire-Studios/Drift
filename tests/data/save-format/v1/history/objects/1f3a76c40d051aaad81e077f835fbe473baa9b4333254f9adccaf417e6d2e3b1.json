@@ -1,0 +1,10 @@
+{
+  "$type": "cache",
+  "$version": 1,
+  "clips": {
+    "c-videoEffects": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    }
+  }
+}

@@ -159,7 +159,9 @@ QStringList undoExemptOps()
         QStringLiteral("export_video"),
         QStringLiteral("export_chapters"),     QStringLiteral("queue_chapter_exports"),
         QStringLiteral("save_project"),        QStringLiteral("quit_instance"),
+        QStringLiteral("save_project_as_folder"),
         QStringLiteral("clear_cache"),         QStringLiteral("set_performance"),
+        QStringLiteral("clear_storage"),
         QStringLiteral("create_proxies"),      QStringLiteral("remove_proxies"),
         QStringLiteral("cancel_proxies"),
         // Range bakes: a cache outside the project.
@@ -277,8 +279,8 @@ QString agentGuideText()
         "\n"
         "History is linear, like git without branches. list_history returns every version (index 0 =\n"
         "Origin) with a SHA-256 hash of that version's compact project JSON. undo_to({hash}) or\n"
-        "undo_to({index}) jumps; the next edit discards redo. take_snapshot writes <hash>.json whose\n"
-        "bytes hash to the same value; restore_snapshot loads a disk copy only if it has fallen off\n"
+        "undo_to({index}) jumps; the next edit discards redo. take_snapshot writes <hash>.drift, a\n"
+        "project file without media; restore_snapshot loads a disk copy only if it has fallen off\n"
         "the stack (and resets Origin).\n"
         "\n"
         "Timelines: the main one plus one per composite (list_composites). new_timeline({name}) starts\n"

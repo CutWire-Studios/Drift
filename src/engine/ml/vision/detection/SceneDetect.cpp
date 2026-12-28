@@ -1,5 +1,5 @@
 #include "engine/ml/vision/detection/SceneDetect.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include "core/base/Json.h"
 #include "engine/decode/readers/ClipReaderPool.h"
@@ -389,12 +389,6 @@ QString cacheDigest(const SceneDetectRequest &request)
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QString cacheDir()
-{
-    return QDir(drift::cacheRoot())
-        .filePath(QStringLiteral("scenes"));
-}
-
 // Rate the clip's audio is resampled to for loudness. Loudness needs no bandwidth, and
 // this keeps the read cheap on long clips.
 constexpr int kLoudnessSampleRate = 16000;
@@ -575,7 +569,7 @@ void scoreScenes(SceneAnalysis *analysis)
 
 QString sceneCachePath(const SceneDetectRequest &request)
 {
-    return QDir(cacheDir()).filePath(cacheDigest(request) + QStringLiteral(".json"));
+    return QDir(storage::dir(storage::Location::Scenes)).filePath(cacheDigest(request) + QStringLiteral(".json"));
 }
 
 bool loadCachedAnalysis(const SceneDetectRequest &request, SceneAnalysis *out)
@@ -628,7 +622,7 @@ void storeCachedAnalysis(const SceneDetectRequest &request, const SceneAnalysis 
 {
     if (analysis.isEmpty() || request.path.isEmpty())
         return;
-    if (!QDir().mkpath(cacheDir()))
+    if (!QDir().mkpath(storage::dir(storage::Location::Scenes)))
         return;
 
     SceneCacheFile root;
