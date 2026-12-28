@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <unordered_map>
@@ -162,12 +163,14 @@ const char *const kMeshMT = "drift.mesh";
 const char *const kBufMT = "drift.buffer";
 const char *const kMatMT = "drift.mat";
 const char *const kRandMT = "drift.rand";
+const char *const kPoseMT = "drift.pose";
 
 struct GeoState
 {
     GeometryLimits *limits;
     std::size_t work;
     std::size_t nativeBytes;
+    bool morphsNoted;
 };
 
 // The native-memory charge for one mesh, shared by the userdata that share its data.
@@ -204,6 +207,13 @@ struct MatUD
 struct RandUD
 {
     std::uint64_t state;
+};
+
+struct PoseUD
+{
+    std::unique_ptr<ProceduralPose> pose;
+    const ProceduralModelRig *rig; // the asset set's, which outlives the state
+    std::size_t charged;
 };
 
 GeoState *geo(lua_State *L)
@@ -1388,13 +1398,30 @@ void setString(lua_State *L, const char *key, const std::string &v)
     lua_setfield(L, -2, key);
 }
 
-void pushParts(lua_State *L, const std::vector<ProceduralModelPart> &parts)
+void pushPosedMesh(lua_State *L, ProceduralPose &pose, std::size_t part, std::size_t vertices)
+{
+    needVertices(L, vertices);
+    addWork(L, vertices);
+    MeshUD *ud = pushMeshUD(L);
+    {
+        std::shared_ptr<ProceduralMesh> mesh = pose.mesh(part);
+        ud->own = mesh.get();
+        ud->data = std::move(mesh);
+    }
+    recharge(L, ud);
+}
+
+// With a pose, `parts` are its rig's, and each mesh is a new one as the pose has it.
+void pushParts(lua_State *L, const std::vector<ProceduralModelPart> &parts, ProceduralPose *pose = nullptr)
 {
     lua_createtable(L, int(parts.size()), 0);
     lua_Integer index = 0;
     for (const ProceduralModelPart &part : parts) {
         lua_createtable(L, 0, 10);
-        pushMeshUD(L)->data = part.mesh;
+        if (pose)
+            pushPosedMesh(L, *pose, std::size_t(index), part.mesh->vertexCount());
+        else
+            pushMeshUD(L)->data = part.mesh;
         lua_setfield(L, -2, "mesh");
         setNumbers(L, "baseColor", part.baseColor);
         lua_pushnumber(L, part.metallic);
@@ -1422,29 +1449,305 @@ void pushParts(lua_State *L, const std::vector<ProceduralModelPart> &parts)
     }
 }
 
-int geoModel(lua_State *L)
+// The parts of the model argument #1 names; a script error when there is no such model.
+const std::vector<ProceduralModelPart> &checkModel(lua_State *L, const char *function)
 {
     const char *name = luaL_checkstring(L, 1);
     const ProceduralAssetSet *assets = geo(L)->limits->assets;
-    const std::vector<ProceduralModelPart> *parts = nullptr;
     if (assets) {
         const auto it = assets->models.find(name);
         if (it != assets->models.end())
-            parts = &it->second;
+            return it->second;
     }
-    if (!parts) {
-        lua_pushliteral(L, "");
-        if (assets) {
-            for (const auto &model : assets->models) {
-                lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", model.first.c_str());
-                lua_remove(L, -2);
-            }
+    lua_pushliteral(L, "");
+    if (assets) {
+        for (const auto &model : assets->models) {
+            lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", model.first.c_str());
+            lua_remove(L, -2);
         }
-        return luaL_error(L, "geo.model: unknown model '%s' (available: %s)", name,
-                          lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
+    }
+    luaL_error(L, "%s: unknown model '%s' (available: %s)", function, name,
+               lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
+    std::abort(); // luaL_error does not return
+}
+
+const ProceduralModelRig *findRig(lua_State *L, const char *name)
+{
+    const auto &rigs = geo(L)->limits->assets->rigs;
+    const auto it = rigs.find(name);
+    return it != rigs.end() ? it->second.get() : nullptr;
+}
+
+PoseUD *checkPose(lua_State *L, int i) { return static_cast<PoseUD *>(luaL_checkudata(L, i, kPoseMT)); }
+
+int geoModel(lua_State *L)
+{
+    const std::vector<ProceduralModelPart> &parts = checkModel(L, "geo.model");
+    if (lua_isnoneornil(L, 2)) {
+        pushParts(L, parts);
+        return 1;
+    }
+    if (!luaL_testudata(L, 2, kPoseMT))
+        return luaL_argerror(L, 2, "expected a pose made with geo.pose");
+    const PoseUD *ud = checkPose(L, 2);
+    const char *name = lua_tostring(L, 1);
+    const ProceduralModelRig *rig = findRig(L, name);
+    if (!rig || ud->rig != rig)
+        return luaL_error(L, "geo.model: the pose is of another model than '%s'", name);
+    pushParts(L, rig->parts, ud->pose.get());
+    return 1;
+}
+
+// --- poses ----------------------------------------------------------------------------------------------
+
+const char *nameOf(const ProceduralModelAnimation &animation) { return animation.name.c_str(); }
+const char *nameOf(const std::string &node) { return node.c_str(); }
+
+// The entry that the string or 1-based index at `idx` stands for; a script error listing them when there is none.
+template <typename Entry>
+std::size_t checkEntry(lua_State *L, int idx, const std::vector<Entry> &entries, const char *what)
+{
+    idx = lua_absindex(L, idx);
+    if (lua_type(L, idx) == LUA_TNUMBER) {
+        int whole = 0;
+        const lua_Integer i = lua_tointegerx(L, idx, &whole);
+        if (whole && i >= 1 && std::size_t(i) <= entries.size())
+            return std::size_t(i - 1);
+    } else if (lua_type(L, idx) == LUA_TSTRING) {
+        const char *name = lua_tostring(L, idx);
+        for (std::size_t i = 0; *name && i < entries.size(); ++i)
+            if (!std::strcmp(nameOf(entries[i]), name))
+                return i;
+    } else {
+        luaL_error(L, "%s: expected a name or an index, got %s", what, luaL_typename(L, idx));
     }
 
-    pushParts(L, *parts);
+    constexpr std::size_t kListed = 100;
+    luaL_Buffer list;
+    luaL_buffinit(L, &list);
+    for (std::size_t i = 0; i < entries.size() && i < kListed; ++i) {
+        if (i > 0)
+            luaL_addstring(&list, ", ");
+        if (*nameOf(entries[i])) {
+            luaL_addstring(&list, nameOf(entries[i]));
+        } else {
+            lua_pushfstring(L, "#%d", int(i + 1));
+            luaL_addvalue(&list);
+        }
+    }
+    if (entries.size() > kListed)
+        luaL_addstring(&list, ", ...");
+    luaL_pushresult(&list);
+    const char *available = lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none";
+    luaL_error(L, "unknown %s '%s' (available: %s)", what, luaL_tolstring(L, idx, nullptr), available);
+    return 0;
+}
+
+int geoAnimations(lua_State *L)
+{
+    checkModel(L, "geo.animations");
+    lua_newtable(L);
+    if (const ProceduralModelRig *rig = findRig(L, lua_tostring(L, 1))) {
+        for (std::size_t i = 0; i < rig->animations.size(); ++i) {
+            lua_createtable(L, 0, 2);
+            lua_pushstring(L, nameOf(rig->animations[i]));
+            lua_setfield(L, -2, "name");
+            lua_pushnumber(L, rig->animations[i].duration);
+            lua_setfield(L, -2, "duration");
+            lua_rawseti(L, -2, lua_Integer(i + 1));
+        }
+    }
+    return 1;
+}
+
+double checkFinite(lua_State *L, int idx, const char *what)
+{
+    int isNumber = 0;
+    const double v = lua_tonumberx(L, idx, &isNumber);
+    if (!isNumber || !std::isfinite(v))
+        luaL_error(L, "geo.pose: %s must be a finite number", what);
+    return v;
+}
+
+// Blends in the animation at `animation` on the stack, whose time is at `time`.
+void blendIn(lua_State *L, PoseUD *ud, int animation, int time, double amount)
+{
+    const std::size_t index = checkEntry(L, animation, ud->rig->animations, "animation");
+    const double seconds = checkFinite(L, time, "the time");
+    addWork(L, ud->rig->nodes.size());
+    if (ud->rig->animations[index].morphs && !geo(L)->morphsNoted) {
+        geo(L)->morphsNoted = true;
+        if (LuaSandbox *sandbox = LuaSandbox::from(L))
+            sandbox->appendLog("warning: " + std::string(lua_tostring(L, 1)) + ": morph targets are not animated; those shapes stay still");
+    }
+    if (amount > 0.0)
+        ud->pose->blendIn(index, seconds, float(amount));
+}
+
+void checkLayerKeys(lua_State *L, int layer)
+{
+    lua_pushnil(L);
+    while (lua_next(L, layer)) {
+        lua_pop(L, 1);
+        const char *key = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "";
+        if (std::strcmp(key, "animation") && std::strcmp(key, "time") && std::strcmp(key, "weight"))
+            luaL_error(L, "geo.pose: a layer has only animation, time and weight, not '%s'", luaL_tolstring(L, -1, nullptr));
+    }
+}
+
+int geoPose(lua_State *L)
+{
+    checkModel(L, "geo.pose");
+    const char *name = lua_tostring(L, 1);
+    const ProceduralModelRig *rig = findRig(L, name);
+    if (!rig) {
+        const auto &errors = geo(L)->limits->assets->rigErrors;
+        const auto why = errors.find(name);
+        return luaL_error(L, "geo.pose: '%s' cannot be posed: %s", name,
+                          why != errors.end() ? why->second.c_str() : "it has no animations or skins");
+    }
+    lua_settop(L, 3);
+    addWork(L, rig->nodes.size());
+    const std::size_t bytes = rig->nodes.size() * 256; // a transform and two matrices, roughly
+    chargeBytes(L, bytes);
+    auto *ud = static_cast<PoseUD *>(lua_newuserdatauv(L, sizeof(PoseUD), 0));
+    new (ud) PoseUD{nullptr, rig, bytes};
+    luaL_setmetatable(L, kPoseMT);
+    ud->pose = rig->restPose();
+
+    if (lua_isnil(L, 2))
+        return 1;
+    if (!lua_istable(L, 2)) {
+        blendIn(L, ud, 2, 3, 1.0);
+        return 1;
+    }
+
+    const int result = lua_gettop(L);
+    double total = 0.0;
+    const std::size_t count = lua_rawlen(L, 2);
+    for (std::size_t i = 0; i < count; ++i) {
+        lua_settop(L, result);
+        if (lua_rawgeti(L, 2, lua_Integer(i + 1)) != LUA_TTABLE)
+            return luaL_error(L, "geo.pose: layer %d must be a table {animation = , time = , weight = }", int(i + 1));
+        const int layer = lua_gettop(L);
+        checkLayerKeys(L, layer);
+        lua_getfield(L, layer, "animation");
+        lua_getfield(L, layer, "time");
+        double weight = 1.0;
+        if (lua_getfield(L, layer, "weight") != LUA_TNIL)
+            weight = checkFinite(L, -1, "a weight");
+        if (weight < 0.0)
+            return luaL_error(L, "geo.pose: a weight must not be negative");
+        total += weight;
+        // Each layer takes its share of all so far, which leaves every one with its share of the total.
+        blendIn(L, ud, layer + 1, layer + 2, total > 0.0 ? weight / total : 0.0);
+    }
+    if (!(total > 0.0))
+        return luaL_error(L, "geo.pose: the layers need a weight above 0");
+    lua_settop(L, result);
+    return 1;
+}
+
+int poseGc(lua_State *L)
+{
+    auto *ud = static_cast<PoseUD *>(lua_touserdata(L, 1));
+    releaseBytes(L, ud->charged);
+    ud->~PoseUD();
+    return 0;
+}
+
+int poseToString(lua_State *L)
+{
+    lua_pushfstring(L, "pose[%I nodes]", lua_Integer(checkPose(L, 1)->rig->nodes.size()));
+    return 1;
+}
+
+int poseNodes(lua_State *L)
+{
+    const std::vector<std::string> &nodes = checkPose(L, 1)->rig->nodes;
+    lua_createtable(L, int(nodes.size()), 0);
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        lua_pushstring(L, nameOf(nodes[i]));
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    return 1;
+}
+
+// Where the node is and which way it faces, without its scale; an identity rotation for one scaled to nothing.
+void frameOf(const float *m, float *out)
+{
+    matIdentity(out);
+    std::copy_n(m + 12, 3, out + 12);
+    float x[3] = {m[0], m[1], m[2]};
+    float y[3] = {m[4], m[5], m[6]};
+    const auto normalise = [](float *v) {
+        const float l = std::hypot(v[0], v[1], v[2]);
+        for (int a = 0; a < 3 && l > 0.f; ++a)
+            v[a] /= l;
+        return l > 0.f;
+    };
+    if (!normalise(x))
+        return;
+    const float along = x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+    for (int a = 0; a < 3; ++a)
+        y[a] -= along * x[a];
+    if (!normalise(y))
+        return;
+    std::copy_n(x, 3, out);
+    std::copy_n(y, 3, out + 4);
+    out[8] = x[1] * y[2] - x[2] * y[1];
+    out[9] = x[2] * y[0] - x[0] * y[2];
+    out[10] = x[0] * y[1] - x[1] * y[0];
+}
+
+std::size_t checkNode(lua_State *L, const PoseUD *ud)
+{
+    addWork(L, ud->rig->nodes.size());
+    return checkEntry(L, 2, ud->rig->nodes, "node");
+}
+
+int poseNode(lua_State *L)
+{
+    PoseUD *ud = checkPose(L, 1);
+    float m[16];
+    ud->pose->node(checkNode(L, ud), m);
+    frameOf(m, newMat(L));
+    pushProceduralMat(L, m);
+    return 2;
+}
+
+int poseGet(lua_State *L)
+{
+    PoseUD *ud = checkPose(L, 1);
+    const std::size_t node = checkNode(L, ud);
+    ud->pose->local(node, newMat(L));
+    return 1;
+}
+
+int poseSet(lua_State *L)
+{
+    PoseUD *ud = checkPose(L, 1);
+    const std::size_t node = checkNode(L, ud);
+    ud->pose->setLocal(node, checkMat(L, 3)->m);
+    lua_settop(L, 1);
+    return 1;
+}
+
+int poseOffset(lua_State *L)
+{
+    PoseUD *ud = checkPose(L, 1);
+    const std::size_t node = checkNode(L, ud);
+    const float *m = checkMat(L, 3)->m;
+    static const char *const spaces[] = {"node", "model", nullptr};
+    if (luaL_checkoption(L, 4, "node", spaces) == 0) {
+        float local[16];
+        ud->pose->local(node, local);
+        matMul(local, m, local);
+        ud->pose->setLocal(node, local);
+    } else if (!ud->pose->offsetInModel(node, m)) {
+        return luaL_error(L, "offset: the parent of '%s' is scaled to nothing", luaL_tolstring(L, 2, nullptr));
+    }
+    lua_settop(L, 1);
     return 1;
 }
 
@@ -1886,7 +2189,7 @@ void proceduralRotation(float rx, float ry, float rz, float out[16])
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 {
     auto *state = static_cast<GeoState *>(lua_newuserdatauv(L, sizeof(GeoState), 0));
-    *state = GeoState{limits, 0, 0};
+    *state = GeoState{limits, 0, 0, false};
     lua_rawsetp(L, LUA_REGISTRYINDEX, &kStateKey);
 
     // mesh
@@ -1949,10 +2252,24 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
     lockMetatable(L);
     lua_pop(L, 1);
 
+    // pose
+    static const luaL_Reg poseMethods[] = {
+        {"nodes", poseNodes}, {"node", poseNode}, {"get", poseGet}, {"set", poseSet}, {"offset", poseOffset}, {nullptr, nullptr}};
+    luaL_newmetatable(L, kPoseMT);
+    lua_newtable(L);
+    setFuncs(L, poseMethods);
+    lua_setfield(L, -2, "__index");
+    lua_pushcfunction(L, poseGc);
+    lua_setfield(L, -2, "__gc");
+    lua_pushcfunction(L, poseToString);
+    lua_setfield(L, -2, "__tostring");
+    lockMetatable(L);
+    lua_pop(L, 1);
+
     static const luaL_Reg geoFuncs[] = {
         {"grid", geoGrid}, {"box", geoBox}, {"sphere", geoSphere}, {"cylinder", geoCylinder}, {"torus", geoTorus},
         {"line", geoLine}, {"points", geoPoints}, {"merge", geoMerge}, {"model", geoModel},
-        {"text", geoText}, {nullptr, nullptr}};
+        {"animations", geoAnimations}, {"pose", geoPose}, {"text", geoText}, {nullptr, nullptr}};
     luaL_newlib(L, geoFuncs);
     lua_setglobal(L, "geo");
 

@@ -168,7 +168,7 @@ A name that does not exist is a script error. A `sampler2D` that `scene:add` doe
 | `doubleSided` | boolean |
 | `textures` | `baseColor`, `normal`, `metallicRoughness`, `occlusion`, `emissive`: texture names, `nil` when the material has none |
 
-The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: pass it to [`drift.pbr`](#textured-surfaces) or shade it yourself:
+The model is the file's rest pose ([`geo.pose`](#animated-models) moves it), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: pass it to [`drift.pbr`](#textured-surfaces) or shade it yourself:
 
 ```lua
 local pose = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.scale(600)
@@ -286,10 +286,69 @@ Reading anything from `camera` marks the scene as camera-dependent: it is re-eva
 | `geo.line(points)` | line strip through a table of vec3 or a vec3 buffer (2 or more points) |
 | `geo.points(n_or_buffer)` | `n` points at the origin, or one per element of a vec3 buffer |
 | `geo.model(name)` | the parts of a package `.glb`; see [models](#assets-textures-and-includes) |
+| `geo.model(name, pose)` | the same parts in a pose; see [animated models](#animated-models) |
+| `geo.animations(name)` | the animations of a `.glb` in file order, each `{name = , duration = }` in seconds; empty when it has none |
+| `geo.pose(name, ...)` | a pose of a `.glb` with animations or skins |
 | `geo.text(name)` | the parts of a text of the manifest; see [text](#3d-text) |
 | `geo.merge(a, b, ...)` | one mesh from several, with the same topology; meshes that have instances cannot be merged |
 
 Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the vertex shader).
+
+### Animated models
+
+`geo.pose` makes a pose, and `geo.model(name, pose)` returns the model's parts in it: the same entries, materials and textures as without a pose, with new meshes that work with every shader, pass, shadow, mirror and mesh method. Skins and moving nodes both work. The script picks the time, so speed, direction, offset and looping are arithmetic:
+
+```lua
+local file = "hero.glb"
+local walk = geo.animations(file)[1]                    -- {name = "Walk", duration = 1.2}
+local pose = geo.pose(file, walk.name, time % walk.duration)
+
+local function draw(parts, place)
+    for _, part in ipairs(parts) do
+        local maps = part.textures
+        scene:add(part.mesh, "drift.pbr", {
+            baseColor = part.baseColor, metallic = part.metallic, roughness = part.roughness, emissive = part.emissive,
+            baseColorTexture = maps.baseColor, metallicRoughnessTexture = maps.metallicRoughness,
+            normalTexture = maps.normal, emissiveTexture = maps.emissive,
+        }, {transform = place})
+    end
+end
+local place = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.scale(400)
+draw(geo.model(file, pose), place)
+```
+
+| call | result |
+|---|---|
+| `geo.pose(name)` | the rest pose |
+| `geo.pose(name, animation, t)` | the animation at `t` seconds. `animation` is a name, or an index from 1 as in `geo.animations` (the only way to one without a name). Outside its range the first or last key holds |
+| `geo.pose(name, {{animation = , time = , weight = }, ...})` | a blend. Weights are shares of their sum, 1 by default, and must not be negative |
+| `pose:node(node)` | two `mat`: where the node is and which way it faces, without its scale; and its full transform, scale included |
+| `pose:get(node)` | the node's local transform, relative to its parent |
+| `pose:set(node, m)` | replaces the local transform |
+| `pose:offset(node, m [, space])` | applies `m` on top of it, about the node's own origin: along the node's own axes (`"node"`, the default) or the model's (`"model"`) |
+| `pose:nodes()` | the node names in order; a node is given by name or by its index here |
+
+- **Time.** Loop with `t % d`, play backwards with `d - t % d`, go back and forth with `d - math.abs(t % (2 * d) - d)`, hold with a fixed number. A script that computes the time from `time` runs every frame; one that holds a pose runs once.
+- **Blending** happens on the nodes' local transforms, with rotations along the shortest arc, so limbs keep their length. A node that an animation does not move takes its rest transform for that animation's share. For a crossfade let one weight go from 1 to 0 while the other does the opposite.
+- **Size and origin** are those of the rest pose at every time: the model never pulses or recentres, and movement of the root in the file stays (subtract it with `pose:set` or in `place` to walk on the spot). For most files `geo.model(name)` and the pose `geo.pose(name)` look the same. In some skinned ones they differ in size or direction, because `geo.model(name)` ignores the joints: use a pose throughout there.
+- **Matrices** are on the scene's axes (+Y down, +Z away). `pose:node` and `offset(..., "model")` measure in model widths, as the meshes do; `pose:get`, `pose:set` and `offset(..., "node")` in the file's units, often metres or centimetres, on the node's own axes, which for a bone can point anywhere. `offset(..., "model")` is the easy way to turn a head or raise an arm.
+- `set` and `offset` change the pose in place and return it. Children follow. Set the nodes before calling `geo.model`.
+- Morph targets are not supported: those shapes stay still, with a warning. Only the four strongest influences the file stores in its first set count.
+
+A crossfade, a turned head and a lantern in the hand:
+
+```lua
+local fade = math.min(math.max((time - 2) / 0.5, 0), 1)
+local pose = geo.pose(file, {{animation = "Walk", time = time % 1.2, weight = 1 - fade},
+                             {animation = "Idle", time = time % 4, weight = fade}})
+pose:offset("Head", mat.rotate(0, 0.5 * math.sin(time), 0), "model")
+
+draw(geo.model(file, pose), place)
+-- 0.2 of the hero's width, and turned as the bone needs it.
+draw(geo.model("lantern.glb"), place * pose:node("Hand.R") * mat.rotate(math.pi, 0, 0) * mat.scale(0.2))
+```
+
+An unknown animation or node is a script error that lists the ones there are, and so is `geo.pose` on a model without animations or skins. `evaluate_procedural` lists the `animations` and `nodes` of each such model under `models`.
 
 ### 3D text
 
@@ -583,6 +642,7 @@ A script that reads `time` or `frame` runs every frame, on the compositor thread
 - GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
 - The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
+- A posed model is computed on the CPU, hashed and uploaded again for every new pose: about 8 ms a frame of script time for 50,000 vertices and 60 joints, nearly all of it per vertex (blending more animations adds 0.1 ms). Its vertices count against the work budget on each `geo.model(name, pose)`, so call that once per pose, and draw a crowd in step with `m:instances(...)`.
 - `geo.model` and `geo.text` meshes are shared, not copied, until you change one. Texts are laid out once, when the manifest or the installed fonts change, not per frame.
 
 ## Shader contract
@@ -1443,7 +1503,7 @@ For a scene made of ordinary shapes, materials and lights the scene graph needs 
 
 1. `procedural_authoring_guide` returns this file, `list_material_presets` the built-in materials and presets with their values.
 2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` (`main.lua` alone is enough with built-in materials) and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
-3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `environment`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
+3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `models` (the `animations` and `nodes` of each `.glb` that [`geo.pose`](#animated-models) takes), `targets`, `passes`, `output`, `environment`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
 5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `scene.json` cannot be written this way, nor `main.lua`, `parameters` and `texts` in a [scene made with the scene graph](#scenes-made-with-the-scene-graph) (`graph_scene`). `get_procedural_source` reads any package, bundled ones included, to fork; pass its `scene.json` on to `create_procedural` with the other files to keep the graph (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
 6. `save_procedural_to_library({id, overwrite?})` copies a project's package to the library for other projects. It fails with `exists` when the library has a different version, unless `overwrite` is true. `list_procedurals` reports each user package's `scope`, `project` or `library`.

@@ -12022,6 +12022,20 @@ void McpTest::proceduralAuthoringAssets()
                                                             QJsonArray{QStringLiteral("extra.png")}}});
     QVERIFY2(removed.value(QStringLiteral("ok")).toBool(), dump(removed));
     QCOMPARE(source().value(QStringLiteral("assets")).toArray().size(), 1);
+
+    // An animated model's animations and nodes are reported for geo.pose.
+    QVERIFY(!eval.contains(QStringLiteral("models")));
+    const QJsonObject rigged = call("update_procedural", {{QStringLiteral("id"), id},
+                                                          {QStringLiteral("assets"), QJsonObject{{QStringLiteral("rigged.glb"),
+                                                               QStringLiteral(DRIFT_TEST_DATA_DIR "/model/RiggedSimple.glb")}}}});
+    QVERIFY2(rigged.value(QStringLiteral("ok")).toBool(), dump(rigged));
+    const QJsonArray models = call("evaluate_procedural", {{QStringLiteral("id"), id}}).value(QStringLiteral("models")).toArray();
+    QCOMPARE(models.size(), 1);
+    const QJsonObject model = models.at(0).toObject();
+    QCOMPARE(model.value(QStringLiteral("file")).toString(), QStringLiteral("rigged.glb"));
+    QCOMPARE(model.value(QStringLiteral("animations")).toArray().size(), 1);
+    QVERIFY(model.value(QStringLiteral("animations")).toArray().at(0).toObject().value(QStringLiteral("duration")).toDouble() > 2.0);
+    QVERIFY(model.value(QStringLiteral("nodes")).toArray().contains(QStringLiteral("Bone.001")));
 }
 
 // An example in docs/procedural.md: each "### <file>" heading under `heading` is followed by one fenced

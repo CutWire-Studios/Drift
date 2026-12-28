@@ -1,6 +1,7 @@
 #include "engine/packages/procedurals/ProceduralAssets.h"
 
 #include "engine/packages/assets/FontCatalog.h"
+#include "engine/packages/procedurals/ProceduralRig.h"
 #include "engine/render3d/models/ModelAsset.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render3d/text/TextMesh.h"
@@ -106,75 +107,53 @@ std::shared_ptr<ProceduralMesh> primitiveMesh(const ModelAsset &asset, const Mod
         mesh->indices.push_back(*it);
     }
 
-    std::vector<float> faceSums(prim.hasNormals ? 0 : mesh->position.size(), 0.f);
-    for (std::size_t t = 0; t + 2 < mesh->indices.size(); t += 3) {
-        const std::uint32_t corner[3] = {mesh->indices[t], mesh->indices[t + 1], mesh->indices[t + 2]};
-        const float *p0 = &mesh->position[corner[0] * 3];
-        const float *p1 = &mesh->position[corner[1] * 3];
-        const float *p2 = &mesh->position[corner[2] * 3];
-        const float a[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
-        const float b[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
-        const float n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-        if (prim.hasNormals) {
-            // A mirrored node turns its triangles inside out; the normals say which way is out.
-            float agreement = 0.f;
-            for (const std::uint32_t i : corner) {
-                for (int axis = 0; axis < 3; ++axis)
-                    agreement += n[axis] * mesh->normal[i * 3 + axis];
-            }
-            if (agreement < 0.f)
-                std::swap(mesh->indices[t + 1], mesh->indices[t + 2]);
-        } else {
-            for (const std::uint32_t i : corner) {
-                for (int axis = 0; axis < 3; ++axis)
-                    faceSums[i * 3 + axis] += n[axis];
-            }
-        }
-    }
-    for (std::size_t i = 0; i + 2 < faceSums.size(); i += 3) {
-        const float length = std::hypot(faceSums[i], faceSums[i + 1], faceSums[i + 2]);
-        if (length <= 0.f)
-            continue;
-        for (std::size_t axis = 0; axis < 3; ++axis)
-            mesh->normal[i + axis] = faceSums[i + axis] / length;
-    }
+    if (prim.hasNormals)
+        windToNormals(*mesh);
+    else
+        normalsFromFaces(*mesh);
     return mesh;
 }
 
-std::vector<ProceduralModelPart> modelParts(const ModelAsset &asset, const QString &fileName)
+// Everything but the mesh.
+ProceduralModelPart partWithMaterial(const ModelMaterial &material, const QString &fileName)
 {
     const auto textureName = [&fileName](int image) {
         return image < 0 ? std::string() : QStringLiteral("%1#%2").arg(fileName).arg(image).toStdString();
     };
 
+    ProceduralModelPart part;
+    const QVector4D &base = material.baseColorFactor;
+    part.baseColor = {base.x(), base.y(), base.z(), base.w()};
+    part.metallic = material.metallicFactor;
+    part.roughness = material.roughnessFactor;
+    part.emissive = {material.emissiveFactor.x(), material.emissiveFactor.y(), material.emissiveFactor.z()};
+    switch (material.alphaMode) {
+    case ModelMaterial::AlphaMode::Opaque:
+        part.alpha = ProceduralModelPart::Alpha::Opaque;
+        break;
+    case ModelMaterial::AlphaMode::Mask:
+        part.alpha = ProceduralModelPart::Alpha::Mask;
+        break;
+    case ModelMaterial::AlphaMode::Blend:
+        part.alpha = ProceduralModelPart::Alpha::Blend;
+        break;
+    }
+    part.alphaCutoff = material.alphaCutoff;
+    part.doubleSided = material.doubleSided;
+    part.baseColorTexture = textureName(material.baseColorTexture);
+    part.normalTexture = textureName(material.normalTexture);
+    part.metallicRoughnessTexture = textureName(material.metallicRoughnessTexture);
+    part.occlusionTexture = textureName(material.occlusionTexture);
+    part.emissiveTexture = textureName(material.emissiveTexture);
+    return part;
+}
+
+std::vector<ProceduralModelPart> modelParts(const ModelAsset &asset, const QString &fileName)
+{
     std::vector<ProceduralModelPart> parts;
     for (const ModelPrimitive &prim : asset.primitives) {
-        const ModelMaterial &material = asset.materials.at(prim.material);
-        ProceduralModelPart part;
+        ProceduralModelPart part = partWithMaterial(asset.materials.at(prim.material), fileName);
         part.mesh = primitiveMesh(asset, prim);
-        const QVector4D &base = material.baseColorFactor;
-        part.baseColor = {base.x(), base.y(), base.z(), base.w()};
-        part.metallic = material.metallicFactor;
-        part.roughness = material.roughnessFactor;
-        part.emissive = {material.emissiveFactor.x(), material.emissiveFactor.y(), material.emissiveFactor.z()};
-        switch (material.alphaMode) {
-        case ModelMaterial::AlphaMode::Opaque:
-            part.alpha = ProceduralModelPart::Alpha::Opaque;
-            break;
-        case ModelMaterial::AlphaMode::Mask:
-            part.alpha = ProceduralModelPart::Alpha::Mask;
-            break;
-        case ModelMaterial::AlphaMode::Blend:
-            part.alpha = ProceduralModelPart::Alpha::Blend;
-            break;
-        }
-        part.alphaCutoff = material.alphaCutoff;
-        part.doubleSided = material.doubleSided;
-        part.baseColorTexture = textureName(material.baseColorTexture);
-        part.normalTexture = textureName(material.normalTexture);
-        part.metallicRoughnessTexture = textureName(material.metallicRoughnessTexture);
-        part.occlusionTexture = textureName(material.occlusionTexture);
-        part.emissiveTexture = textureName(material.emissiveTexture);
         parts.push_back(std::move(part));
     }
     return parts;
@@ -302,6 +281,27 @@ BuiltSet builtSet(const ProceduralPackage &pkg)
         for (const ProceduralModelPart &part : parts)
             bytes += qsizetype(part.mesh->byteSize());
         set->models.emplace(file.name.toStdString(), std::move(parts));
+
+        const auto warn = [&built, &pkg, &file](const QString &message) {
+            built.warnings.append(QStringLiteral("%1: %2").arg(file.name, message));
+            qWarning("procedural package %s: %s", qPrintable(pkg.id), qPrintable(built.warnings.constLast()));
+        };
+        if (!asset->rig) {
+            if (!asset->animations.isEmpty()) {
+                const QString why = asset->warning.isEmpty() ? QStringLiteral("its animations could not be read") : asset->warning;
+                warn(why);
+                set->rigErrors.emplace(file.name.toStdString(), why.toStdString());
+            }
+            continue;
+        }
+        std::vector<ProceduralModelPart> materials;
+        for (const ModelMaterial &material : asset->materials)
+            materials.push_back(partWithMaterial(material, file.name));
+        const std::shared_ptr<const ProceduralModelRig> rig = makeProceduralRig(*asset, materials);
+        bytes += qsizetype(rig->bytes);
+        if (std::any_of(rig->animations.begin(), rig->animations.end(), [](const auto &a) { return a.morphs; }))
+            warn(QStringLiteral("morph targets are not animated; those shapes stay still"));
+        set->rigs.emplace(file.name.toStdString(), rig);
     }
     // Only a failed file may be a passing state; what a text comes to follows from the manifest and fonts.
     const bool filesFailed = !built.errors.isEmpty();

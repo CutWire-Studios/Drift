@@ -98,7 +98,8 @@ public:
         QJsonObject bounds; // {min:[x,y,z], max:[x,y,z]}; empty when the scene has no geometry
         QJsonArray meshes;  // [{shader, vertices, instances, uniforms:[names], textures?, non-default draw state}]
         QJsonArray lights;
-        QJsonArray targets; // these four are empty when the script leaves them at the default
+        QJsonArray models;  // [{file, animations:[{name, duration}], nodes:[names]}], of those geo.pose takes
+        QJsonArray targets; // these are empty when the script leaves them at the default
         QJsonArray passes;
         QJsonObject output;
         QJsonObject environment;
