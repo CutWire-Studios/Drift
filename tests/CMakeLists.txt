@@ -733,7 +733,8 @@ drift_add_test(NAME Procedural COMMAND tst_procedural)
 qt_add_executable(tst_proceduralpackages tst_proceduralpackages.cpp)
 target_include_directories(tst_proceduralpackages PRIVATE ../src)
 target_link_libraries(tst_proceduralpackages PRIVATE Qt6::Test Qt6::Gui driftengine driftcore driftscenegraph)
-target_compile_definitions(tst_proceduralpackages PRIVATE DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
+target_compile_definitions(tst_proceduralpackages PRIVATE DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
+                                                          DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 drift_add_test(NAME ProceduralPackages COMMAND tst_proceduralpackages)
 
 qt_add_executable(tst_proceduralrender tst_proceduralrender.cpp)

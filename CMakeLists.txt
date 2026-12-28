@@ -1119,6 +1119,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralMaterialShaders.cpp
     src/engine/packages/procedurals/ProceduralAssets.h
     src/engine/packages/procedurals/ProceduralAssets.cpp
+    src/engine/packages/procedurals/ProceduralRig.h
+    src/engine/packages/procedurals/ProceduralRig.cpp
     src/engine/packages/procedurals/ProceduralCatalog.h
     src/engine/packages/procedurals/ProceduralCatalog.cpp
     src/engine/packages/procedurals/SceneTemplateCatalog.h

@@ -46,6 +46,12 @@ struct ModelPrimitive
     int indexCount = 0;
     int material = 0;
     int node = -1; // rig only: the node this primitive is instanced under
+    int firstVertex = 0;
+    int vertexCount = 0;
+    // The file's node and the primitive's place in its mesh, which pair the baked list with the rig's:
+    // the two walk the nodes in different orders. No node for a file without a default scene.
+    int sourceNode = -1;
+    int sourcePrimitive = 0;
     bool hasNormals = true; // baked list only; false when every normal is the +Z placeholder
 };
 
