@@ -81,11 +81,32 @@ QByteArray raw(std::initializer_list<T> values)
     return QByteArray(reinterpret_cast<const char *>(values.begin()), qsizetype(values.size() * sizeof(T)));
 }
 
+// A binary glTF: `json` plus one buffer view per chunk, in order.
+QByteArray glb(const QByteArray &body, const QList<QByteArray> &chunks)
+{
+    QByteArray bin;
+    QJsonArray views;
+    for (const QByteArray &chunk : chunks) {
+        views.append(QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", chunk.size()}});
+        bin += chunk;
+        bin += QByteArray((4 - bin.size() % 4) % 4, '\0');
+    }
+    QJsonObject root = QJsonDocument::fromJson(body).object();
+    root.insert("bufferViews", views);
+    root.insert("buffers", QJsonArray{QJsonObject{{"byteLength", bin.size()}}});
+
+    QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    json += QByteArray((4 - json.size() % 4) % 4, ' ');
+    return "glTF" + le32(2) + le32(quint32(12 + 8 + json.size() + 8 + bin.size())) + le32(quint32(json.size())) + "JSON"
+           + json + le32(quint32(bin.size())) + QByteArray("BIN\0", 4) + bin;
+}
+
 // A unit quad facing glTF's +Z, as two one-triangle primitives' worth of data: mesh 0 (textured,
 // with normals) sits on a plain node and on a mirrored one, mesh 1 (no normals, BLEND) on a third.
-QByteArray quadGlb()
+// `rigged` parents the last two to the first and moves the second by 2 along x within a second.
+QByteArray quadGlb(bool rigged = false)
 {
-    const QList<QByteArray> chunks{
+    QList<QByteArray> chunks{
         raw<float>({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}),
         raw<float>({0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}),
         raw<float>({0, 1, 1, 1, 1, 0, 0, 0}),
@@ -94,14 +115,7 @@ QByteArray quadGlb()
         pngBytes(2, 2, Qt::red),
         pngBytes(4, 4, Qt::blue),
     };
-    QByteArray bin;
-    QJsonArray views;
-    for (const QByteArray &chunk : chunks) {
-        views.append(QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", chunk.size()}});
-        bin += chunk;
-        bin += QByteArray((4 - bin.size() % 4) % 4, '\0');
-    }
-    QJsonObject root = QJsonDocument::fromJson(R"({
+    QByteArray body = R"({
       "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
       "nodes": [{"mesh": 0}, {"mesh": 0, "scale": [-1, 1, 1]}, {"mesh": 1}],
       "meshes": [
@@ -125,14 +139,78 @@ QByteArray quadGlb()
          "emissiveFactor": [1, 0.5, 0], "alphaMode": "MASK", "alphaCutoff": 0.25, "doubleSided": true},
         {"alphaMode": "BLEND"}
       ]
-    })").object();
-    root.insert("bufferViews", views);
-    root.insert("buffers", QJsonArray{QJsonObject{{"byteLength", bin.size()}}});
+    })";
+    if (rigged) {
+        body.replace(R"([{"nodes": [0, 1, 2]}])", R"([{"nodes": [0]}])");
+        body.replace(R"("nodes": [{"mesh": 0},)", R"("nodes": [{"mesh": 0, "children": [1, 2]},)");
+        body.replace(R"("images": [)", R"("animations": [{"name": "Slide",
+            "samplers": [{"input": 5, "output": 6}],
+            "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}]}], "images": [)");
+        body.replace(R"({"bufferView": 4, "componentType": 5123, "count": 3, "type": "SCALAR"})",
+                     R"({"bufferView": 4, "componentType": 5123, "count": 3, "type": "SCALAR"},
+            {"bufferView": 7, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+            {"bufferView": 8, "componentType": 5126, "count": 2, "type": "VEC3"})");
+        chunks << raw<float>({0, 1}) << raw<float>({0, 0, 0, 2, 0, 0});
+    }
+    return glb(body, chunks);
+}
 
-    QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
-    json += QByteArray((4 - json.size() % 4) % 4, ' ');
-    return "glTF" + le32(2) + le32(quint32(12 + 8 + json.size() + 8 + bin.size())) + le32(quint32(json.size())) + "JSON"
-           + json + le32(quint32(bin.size())) + QByteArray("BIN\0", 4) + bin;
+// A strip 1 wide and 2 tall facing +Z, skinned to two joints: "Hip" at its foot holds the lower half, "Head"
+// half way up the top edge. The armature is scaled by 0.01, as exporters that work in centimetres do.
+// "Walk" (1 s) moves the hip one width along x, "Nod" (2 s) turns the head by 90 degrees about z, and the
+// third, which has no name, turns the hip half round about y in 1 s. `morphs` adds a morph target that "Walk" drives.
+QByteArray puppetGlb(bool morphs = false)
+{
+    QByteArray body = R"({
+      "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+      "nodes": [{"name": "Armature", "scale": [0.01, 0.01, 0.01], "children": [1, 3]}, {"name": "Hip", "children": [2]},
+                {"name": "Head", "translation": [0, 100, 0]}, {"name": "Body", "mesh": 0, "skin": 0}],
+      "skins": [{"joints": [1, 2], "inverseBindMatrices": 6}],
+      "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "JOINTS_0": 2, "WEIGHTS_0": 3},
+                                  "indices": 4}]}],
+      "accessors": [
+        {"bufferView": 0, "componentType": 5126, "count": 6, "type": "VEC3", "min": [-0.5, 0, 0], "max": [0.5, 2, 0]},
+        {"bufferView": 1, "componentType": 5126, "count": 6, "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5121, "count": 6, "type": "VEC4"},
+        {"bufferView": 3, "componentType": 5126, "count": 6, "type": "VEC4"},
+        {"bufferView": 4, "componentType": 5123, "count": 12, "type": "SCALAR"},
+        {"bufferView": 5, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+        {"bufferView": 6, "componentType": 5126, "count": 2, "type": "MAT4"},
+        {"bufferView": 7, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [2]},
+        {"bufferView": 8, "componentType": 5126, "count": 2, "type": "VEC3"},
+        {"bufferView": 9, "componentType": 5126, "count": 2, "type": "VEC4"},
+        {"bufferView": 10, "componentType": 5126, "count": 2, "type": "VEC4"}
+      ],
+      "animations": [
+        {"name": "Walk", "samplers": [{"input": 5, "output": 8}],
+         "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}]},
+        {"name": "Nod", "samplers": [{"input": 7, "output": 9}],
+         "channels": [{"sampler": 0, "target": {"node": 2, "path": "rotation"}}]},
+        {"samplers": [{"input": 5, "output": 10}],
+         "channels": [{"sampler": 0, "target": {"node": 1, "path": "rotation"}}]}
+      ]
+    })";
+    if (morphs) {
+        body.replace(R"("indices": 4})", R"("indices": 4, "targets": [{"POSITION": 1}]})");
+        body.replace(R"([{"input": 5, "output": 8}])", R"([{"input": 5, "output": 8}, {"input": 5, "output": 5}])");
+        body.replace(R"("path": "translation"}}])",
+                     R"("path": "translation"}}, {"sampler": 1, "target": {"node": 3, "path": "weights"}}])");
+    }
+    const float half = std::sqrt(0.5f);
+    return glb(body, {
+        raw<float>({-0.5f, 0, 0, 0.5f, 0, 0, -0.5f, 1, 0, 0.5f, 1, 0, -0.5f, 2, 0, 0.5f, 2, 0}),
+        raw<float>({0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}),
+        raw<quint8>({0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0}),
+        raw<float>({1, 0, 0, 0, 1, 0, 0, 0, 0.5f, 0.5f, 0, 0, 0.5f, 0.5f, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0}),
+        raw<quint16>({0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4}),
+        raw<float>({0, 1}),
+        raw<float>({100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 1,
+                    100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, -100, 0, 1}),
+        raw<float>({0, 2}),
+        raw<float>({0, 0, 0, 100, 0, 0}),
+        raw<float>({0, 0, 0, 1, 0, 0, half, half}),
+        raw<float>({0, 0, 0, 1, 0, 1, 0, 0}),
+    });
 }
 
 // The package's scene as a clip evaluates it.
@@ -235,6 +313,46 @@ Box boundsOf(const std::vector<drift::ProceduralModelPart> &parts)
         for (std::size_t i = 0; i + 2 < part.mesh->position.size(); i += 3)
             box.add(&part.mesh->position[i]);
     return box;
+}
+
+// How many triangles have a normal that does not point the way they are wound.
+int turnedFaces(const drift::ProceduralMesh &mesh)
+{
+    int count = 0;
+    for (std::size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        const auto at = [&](std::size_t corner, std::size_t axis) { return mesh.position[mesh.indices[t + corner] * 3 + axis]; };
+        const QVector3D a(at(1, 0) - at(0, 0), at(1, 1) - at(0, 1), at(1, 2) - at(0, 2));
+        const QVector3D b(at(2, 0) - at(0, 0), at(2, 1) - at(0, 1), at(2, 2) - at(0, 2));
+        const float *n = &mesh.normal[mesh.indices[t] * 3];
+        count += QVector3D::dotProduct(QVector3D::crossProduct(a, b), QVector3D(n[0], n[1], n[2])) <= 0.f;
+    }
+    return count;
+}
+
+// A package of the models with this script. `near`, `at` and `of` help it check positions.
+drift::ProceduralPackage modelPackage(const QString &dir, const QMap<QString, QByteArray> &models, const QByteArray &lua)
+{
+    makePackage(dir);
+    for (auto it = models.cbegin(); it != models.cend(); ++it)
+        writeFile(dir + "/" + it.key(), it.value());
+    writeFile(dir + "/main.lua", R"(
+        function near(p, x, y, z)
+            if math.abs(p[1] - x) + math.abs(p[2] - y) + math.abs(p[3] - z) > 1e-4 then
+                error(string.format("got %f %f %f, expected %f %f %f", p[1], p[2], p[3], x, y, z), 2)
+            end
+        end
+        function at(mesh, i) return mesh:get("position")[i] end
+        function of(m, x, y, z) return {m:apply(x, y, z)} end
+    )" + lua);
+    return load(dir);
+}
+
+QString errorsOf(const drift::ProceduralScene &scene)
+{
+    QStringList out;
+    for (const std::string &error : scene.errors)
+        out.append(QString::fromStdString(error));
+    return out.join('\n');
 }
 
 QStringList rolesOf(const std::vector<drift::ProceduralModelPart> &parts)
@@ -824,6 +942,247 @@ private slots:
 
         const auto eval = drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false);
         QCOMPARE(eval.assets, set);
+    }
+
+    // An unmoved pose gives the parts geo.model gives without one: rigid and skinned, whatever the node order.
+    void restPoseMatchesThePlainModel()
+    {
+        QTemporaryDir tmp;
+        const QString data = QStringLiteral(DRIFT_TEST_DATA_DIR "/model/");
+        const auto pkg = modelPackage(tmp.path() + "/p", {{"box.glb", fileBytes(data + "BoxAnimated.glb")},
+                                                          {"rigged.glb", fileBytes(data + "RiggedSimple.glb")},
+                                                          {"quad.glb", quadGlb(true)},
+                                                          {"puppet.glb", puppetGlb()}}, "");
+        const auto set = drift::proceduralAssetSet(pkg);
+        QVERIFY(set);
+        QVERIFY(drift::proceduralAssetErrors(pkg).isEmpty() && drift::proceduralAssetWarnings(pkg).isEmpty());
+        QCOMPARE(set->rigs.size(), std::size_t(4));
+        for (const auto &[file, rig] : set->rigs) {
+            const auto &plain = set->models.at(file);
+            QCOMPARE(rig->parts.size(), plain.size());
+            const auto pose = rig->restPose();
+            for (std::size_t i = 0; i < plain.size(); ++i) {
+                const auto mesh = pose->mesh(i);
+                const drift::ProceduralMesh &expected = *plain[i].mesh;
+                QVERIFY(mesh->indices == expected.indices && mesh->uv == expected.uv);
+                QCOMPARE(mesh->position.size(), expected.position.size());
+                QCOMPARE(mesh->normal.size(), expected.normal.size());
+                if (file == "rigged.glb") {
+                    // The plain model places a skinned mesh by its own node, which glTF says to ignore. Here that
+                    // is a quarter turn about the cylinder's axis.
+                    std::array<float, 3> low, high;
+                    QVERIFY(mesh->bounds(low, high));
+                    for (std::size_t a = 0; a < 3; ++a)
+                        QVERIFY(std::abs(low[a] + high[a]) < 1e-4f);
+                    QVERIFY(std::abs(high[0] - low[0] - 1.f) < 1e-4f);
+                    continue;
+                }
+                for (std::size_t k = 0; k < expected.position.size(); ++k) {
+                    QVERIFY2(std::abs(mesh->position[k] - expected.position[k]) < 1e-4f, file.c_str());
+                    QVERIFY2(std::abs(mesh->normal[k] - expected.normal[k]) < 1e-3f, file.c_str());
+                }
+                QCOMPARE(rig->parts[i].baseColor, plain[i].baseColor);
+                QCOMPARE(rig->parts[i].baseColorTexture, plain[i].baseColorTexture);
+                QCOMPARE(rig->parts[i].normalTexture, plain[i].normalTexture);
+                QVERIFY(rig->parts[i].alpha == plain[i].alpha);
+            }
+        }
+    }
+
+    void posesInScripts_data()
+    {
+        QTest::addColumn<QByteArray>("lua");
+        // On the scene's axes the puppet is x -0.5..0.5, y 1 (feet) to -1 (top); the head is at the origin.
+        QTest::newRow("animations are listed") << QByteArray(R"(
+            local list = geo.animations("puppet.glb")
+            assert(#list == 3 and list[1].name == "Walk" and list[2].name == "Nod" and list[3].name == "")
+            assert(list[1].duration == 1 and list[2].duration == 2)
+            assert(#geo.animations("still.glb") == 0))");
+        QTest::newRow("by name and by index, held outside the range") << QByteArray(R"(
+            for _, which in ipairs({"Walk", 1}) do
+                for t, x in pairs({[-1] = 0, [0] = 0, [0.25] = 0.25, [1] = 1, [7] = 1}) do
+                    local mesh = geo.model("puppet.glb", geo.pose("puppet.glb", which, t))[1].mesh
+                    near(at(mesh, 1), x - 0.5, 1, 0)
+                    near(at(mesh, 6), x - 0.5, -1, 0)
+                end
+            end)");
+        QTest::newRow("a rigid file") << QByteArray(R"(
+            local rest, moved = geo.model("quad.glb"), geo.model("quad.glb", geo.pose("quad.glb", "Slide", 0.5))
+            local still, slid = 0, 0
+            for i = 1, 3 do
+                local by = at(moved[i].mesh, 1)[1] - at(rest[i].mesh, 1)[1]
+                if math.abs(by) < 1e-5 then still = still + 1
+                elseif math.abs(by - 0.5) < 1e-5 then slid = slid + 1 end -- 1 of the file's units, 2 wide
+            end
+            assert(still == 2 and slid == 1))");
+        QTest::newRow("rotations and bends") << QByteArray(R"(
+            local mesh = geo.model("puppet.glb", geo.pose("puppet.glb", "Nod", 2))[1].mesh
+            near(at(mesh, 1), -0.5, 1, 0)    -- the feet stay
+            near(at(mesh, 6), -1, 0.5, 0)    -- the top left corner went from up to the left
+            local away = geo.model("puppet.glb", geo.pose("puppet.glb", 3, 1))[1].mesh
+            near(away:get("normal")[1], 0, 0, 1))");
+        QTest::newRow("weights are shares of their sum") << QByteArray(R"(
+            local function hip(layers)
+                return of(geo.pose("puppet.glb", layers):node("Hip"), 0, 0, 0)
+            end
+            local walk, nod = {animation = "Walk", time = 1, weight = 1}, {animation = "Nod", time = 0, weight = 3}
+            near(hip({walk, nod}), 0.25, 1, 0)
+            near(hip({nod, walk}), 0.25, 1, 0)
+            near(hip({walk, nod, {animation = 3, time = 0, weight = 4}}), 0.125, 1, 0)
+            near(hip({{animation = "Walk", time = 1}}), 1, 1, 0)
+            nod.weight = 0
+            near(hip({nod, walk}), 1, 1, 0))");
+        QTest::newRow("rotations blend along the arc") << QByteArray(R"(
+            local pose = geo.pose("puppet.glb", {{animation = "Nod", time = 0}, {animation = "Nod", time = 2}})
+            local h = math.sqrt(0.5)
+            near(of(pose:node("Head"), 0, -1, 0), -h, -h, 0))");
+        QTest::newRow("nodes are read in the model's space") << QByteArray(R"(
+            local pose = geo.pose("puppet.glb", "Walk", 1)
+            assert(table.concat(pose:nodes(), " ") == "Armature Hip Head Body")
+            local frame, full = pose:node("Head")
+            near(of(frame, 0, -1, 0), 1, -1, 0)     -- a width above the head, on the scene's axes
+            near(of(full, 0, -100, 0), 1, -1, 0)    -- the same in the file's centimetres
+            near(of(pose:get("Head"), 0, 0, 0), 0, -100, 0)
+            near(of(pose:node(3), 0, 0, 0), 1, 0, 0))");
+        QTest::newRow("nodes are moved") << QByteArray(R"(
+            local quarter = mat.rotate(0, 0, math.pi / 2)  -- clockwise on screen
+            for _, space in ipairs({"node", "model"}) do
+                local pose = geo.pose("puppet.glb"):offset("Head", quarter, space)
+                near(at(geo.model("puppet.glb", pose)[1].mesh, 6), 1, -0.5, 0)  -- the top left corner
+            end
+            -- With the hip turned half round, the head's own z points the other way.
+            local own = geo.pose("puppet.glb", 3, 1):offset("Head", quarter)
+            near(of(own:node("Head"), 0, -1, 0), -1, 0, 0)
+            local model = geo.pose("puppet.glb", 3, 1):offset("Head", quarter, "model")
+            near(of(model:node("Head"), 0, -1, 0), 1, 0, 0)
+            local far = geo.pose("puppet.glb"):offset("Hip", mat.translate(0.5, 0, 0), "model")
+            near(of(far:node("Hip"), 0, 0, 0), 0.5, 1, 0)
+            local set = geo.pose("puppet.glb"):set("Hip", mat.translate(25, 0, 0))
+            near(of(set:node("Head"), 0, 0, 0), 0.25, 0, 0))");
+        QTest::newRow("a posed mesh is the script's own") << QByteArray(R"(
+            local pose = geo.pose("puppet.glb")
+            local a, b = geo.model("puppet.glb", pose)[1].mesh, geo.model("puppet.glb", pose)[1].mesh
+            a:transform(mat.translate(10, 0, 0))
+            near(at(b, 1), -0.5, 1, 0)
+            near(at(geo.model("puppet.glb")[1].mesh, 1), -0.5, 1, 0))");
+    }
+
+    void posesInScripts()
+    {
+        QFETCH(QByteArray, lua);
+        QTemporaryDir tmp;
+        const auto pkg = modelPackage(tmp.path() + "/p",
+                                      {{"puppet.glb", puppetGlb()}, {"quad.glb", quadGlb(true)}, {"still.glb", quadGlb()}}, lua);
+        const drift::ProceduralScene scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), qPrintable(errorsOf(scene)));
+    }
+
+    void poseErrors_data()
+    {
+        QTest::addColumn<QByteArray>("lua");
+        QTest::addColumn<QString>("error");
+        const auto row = [](const char *lua, const char *error) { QTest::newRow(lua) << QByteArray(lua) << QString(error); };
+        row("geo.pose('puppet.glb', 'Run', 0)", "unknown animation 'Run' (available: Walk, Nod, #3)");
+        row("geo.pose('puppet.glb', 4, 0)", "unknown animation '4' (available: Walk, Nod, #3)");
+        row("geo.pose('puppet.glb', 0, 0)", "unknown animation '0'");
+        row("geo.pose('puppet.glb', 1.5, 0)", "unknown animation '1.5'");
+        row("geo.pose('puppet.glb', '', 0)", "unknown animation ''");
+        row("geo.pose('puppet.glb', true, 0)", "expected a name or an index, got boolean");
+        row("geo.pose('puppet.glb', 'Walk')", "the time must be a finite number");
+        row("geo.pose('puppet.glb', 'Walk', 0/0)", "the time must be a finite number");
+        row("geo.pose('puppet.glb', 'Walk', 1/0)", "the time must be a finite number");
+        row("geo.pose('puppet.glb', {})", "need a weight above 0");
+        row("geo.pose('puppet.glb', {{animation = 1, time = 0, weight = 0}})", "need a weight above 0");
+        row("geo.pose('puppet.glb', {{animation = 1, time = 0, weight = -1}})", "must not be negative");
+        row("geo.pose('puppet.glb', {{name = 'Walk', time = 0}})", "not 'name'");
+        row("geo.pose('puppet.glb', {'Walk'})", "layer 1 must be a table");
+        row("geo.pose('still.glb')", "'still.glb' cannot be posed: it has no animations or skins");
+        row("geo.pose('cat.glb')", "geo.pose: unknown model 'cat.glb' (available: puppet.glb, still.glb)");
+        row("geo.animations('cat.glb')", "geo.animations: unknown model 'cat.glb'");
+        row("geo.model('puppet.glb', 'Walk')", "expected a pose made with geo.pose");
+        row("geo.model('still.glb', geo.pose('puppet.glb'))", "the pose is of another model than 'still.glb'");
+        row("geo.pose('puppet.glb'):node('Tail')", "unknown node 'Tail' (available: Armature, Hip, Head, Body)");
+        row("geo.pose('puppet.glb'):offset('Head', mat.identity(), 'world')", "invalid option 'world'");
+        row("geo.pose('puppet.glb'):set('Hip', mat.scale(0)):offset('Head', mat.identity(), 'model')",
+            "the parent of 'Head' is scaled to nothing");
+        row("while true do geo.pose('puppet.glb') end", "exceeded");
+        row("local p = geo.pose('puppet.glb') while true do geo.model('puppet.glb', p) end", "exceeded");
+    }
+
+    void poseErrors()
+    {
+        QFETCH(QByteArray, lua);
+        QFETCH(QString, error);
+        QTemporaryDir tmp;
+        const auto pkg = modelPackage(tmp.path() + "/p", {{"puppet.glb", puppetGlb()}, {"still.glb", quadGlb()}}, lua);
+        const drift::ProceduralScene scene = evaluated(pkg);
+        QVERIFY(!scene.ok() && scene.meshes.empty());
+        QVERIFY2(errorsOf(scene).contains(error), qPrintable(errorsOf(scene)));
+    }
+
+    void posedFacesPointOutwards()
+    {
+        QTemporaryDir tmp;
+        const auto pkg = modelPackage(tmp.path() + "/p", {{"puppet.glb", puppetGlb()}, {"quad.glb", quadGlb(true)}}, R"(
+            local function add(file, pose)
+                for _, part in ipairs(geo.model(file, pose)) do scene:add(part.mesh, "main") end
+            end
+            for _, t in ipairs({0, 0.7, 2}) do add("puppet.glb", geo.pose("puppet.glb", "Nod", t)) end
+            local flip = mat.scale(-1, 1, 1)
+            add("puppet.glb", geo.pose("puppet.glb"):offset("Armature", flip))
+            add("puppet.glb", geo.pose("puppet.glb"):offset("Armature", mat.scale(1, 3, 0.5) * mat.rotate(1, 0, 0)))
+            add("quad.glb", geo.pose("quad.glb", "Slide", 1))
+            add("quad.glb", geo.pose("quad.glb"):offset(1, flip))
+        )");
+        const drift::ProceduralScene scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), qPrintable(errorsOf(scene)));
+        QCOMPARE(scene.meshes.size(), std::size_t(11));
+        for (const drift::ProceduralMeshEntry &entry : scene.meshes)
+            QCOMPARE(turnedFaces(*entry.mesh), 0);
+    }
+
+    void posesFollowTimeInTheSceneCache()
+    {
+        QTemporaryDir tmp;
+        const QByteArray add = " for _, p in ipairs(geo.model('puppet.glb', pose)) do scene:add(p.mesh, 'main') end";
+        const auto pkg = modelPackage(tmp.path() + "/p", {{"puppet.glb", puppetGlb()}},
+                                      "local pose = geo.pose('puppet.glb', 'Walk', time % geo.animations('puppet.glb')[1].duration)" + add);
+        drift::ProceduralSceneCache cache(64 * 1024 * 1024);
+        const auto at = [&](const drift::ProceduralPackage &package, drift::TimeUs time) {
+            return cache.evaluate(drift::procedural3d::makeEvalRequest(package, {}, time, 30, {320, 180}, {}, 0, false));
+        };
+        const auto first = at(pkg, 250'000);
+        QVERIFY2(first->ok(), qPrintable(errorsOf(*first)));
+        QVERIFY(first->timeRead);
+        const auto second = at(pkg, 500'000);
+        const auto looped = at(pkg, 1'250'000);
+        QVERIFY(first->meshHashes != second->meshHashes);
+        QCOMPARE(looped->meshHashes, first->meshHashes);
+        QCOMPARE(at(pkg, 250'000), first);
+
+        const auto held = modelPackage(tmp.path() + "/held", {{"puppet.glb", puppetGlb()}},
+                                       "local pose = geo.pose('puppet.glb', 'Walk', 0.5)" + add);
+        const auto still = at(held, 0);
+        QVERIFY(!still->timeRead);
+        QCOMPARE(at(held, 500'000), still);
+        QCOMPARE(still->meshHashes, second->meshHashes);
+    }
+
+    void morphTargetsAreWarnedAbout()
+    {
+        QTemporaryDir tmp;
+        const auto pkg = modelPackage(tmp.path() + "/p", {{"puppet.glb", puppetGlb(true)}}, R"(
+            geo.pose("puppet.glb", "Nod", 0)
+            print("quiet so far")
+            geo.pose("puppet.glb", "Walk", 0)
+            geo.pose("puppet.glb", "Walk", 1))");
+        const drift::ProceduralScene scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), qPrintable(errorsOf(scene)));
+        QCOMPARE(scene.log.size(), std::size_t(2));
+        QVERIFY(scene.log[1].find("morph targets are not animated") != std::string::npos);
+        const QStringList warnings = drift::proceduralAssetWarnings(pkg);
+        QCOMPARE(warnings.size(), 1);
+        QVERIFY2(warnings.front().startsWith("puppet.glb: morph targets"), qPrintable(warnings.front()));
     }
 
     void brokenAssetsAreReported()

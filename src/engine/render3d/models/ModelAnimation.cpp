@@ -21,18 +21,6 @@ void normaliseQuat(float *q)
     }
 }
 
-QMatrix4x4 localMatrix(const ModelNode &node, const QVector3D &t, const QQuaternion &r,
-                       const QVector3D &s)
-{
-    if (node.hasMatrix)
-        return node.matrix;
-    QMatrix4x4 m;
-    m.translate(t);
-    m.rotate(r);
-    m.scale(s);
-    return m;
-}
-
 constexpr float kInf = std::numeric_limits<float>::infinity();
 constexpr std::array<float, 6> kNoBounds{kInf, kInf, kInf, -kInf, -kInf, -kInf};
 
@@ -135,16 +123,24 @@ void sampleModelAnimSampler(const ModelAnimSampler &sampler, double tSec, float 
         normaliseQuat(out);
 }
 
-ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
+QMatrix4x4 modelNodeMatrix(const ModelNodePose &node)
+{
+    if (node.hasMatrix)
+        return node.matrix;
+    QMatrix4x4 m;
+    m.translate(node.translation);
+    m.rotate(node.rotation);
+    m.scale(node.scale);
+    return m;
+}
+
+ModelLocalPose modelLocalPose(const ModelRig &rig, int animIndex, double tSec)
 {
     const int nodeCount = static_cast<int>(rig.nodes.size());
-    QVector<QVector3D> t(nodeCount);
-    QVector<QQuaternion> r(nodeCount);
-    QVector<QVector3D> s(nodeCount);
+    ModelLocalPose pose(nodeCount);
     for (int i = 0; i < nodeCount; ++i) {
-        t[i] = rig.nodes[i].translation;
-        r[i] = rig.nodes[i].rotation;
-        s[i] = rig.nodes[i].scale;
+        const ModelNode &node = rig.nodes[i];
+        pose[i] = {node.translation, node.rotation, node.scale, node.hasMatrix, node.matrix};
     }
 
     if (animIndex >= 0 && animIndex < rig.animations.size()) {
@@ -160,42 +156,67 @@ ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
                 if (sampler.components != 3)
                     break;
                 sampleModelAnimSampler(sampler, tSec, v);
-                t[ch.node] = QVector3D(v[0], v[1], v[2]);
+                pose[ch.node].translation = QVector3D(v[0], v[1], v[2]);
                 break;
             case ModelAnimChannel::Path::Rotation:
                 if (sampler.components != 4)
                     break;
                 sampleModelAnimSampler(sampler, tSec, v);
-                r[ch.node] = QQuaternion(v[3], v[0], v[1], v[2]);
+                pose[ch.node].rotation = QQuaternion(v[3], v[0], v[1], v[2]);
                 break;
             case ModelAnimChannel::Path::Scale:
                 if (sampler.components != 3)
                     break;
                 sampleModelAnimSampler(sampler, tSec, v);
-                s[ch.node] = QVector3D(v[0], v[1], v[2]);
+                pose[ch.node].scale = QVector3D(v[0], v[1], v[2]);
                 break;
             case ModelAnimChannel::Path::Weights:
                 break;
             }
         }
     }
+    return pose;
+}
 
+void blendModelLocalPose(ModelLocalPose &pose, const ModelLocalPose &other, float amount)
+{
+    for (int i = 0; i < pose.size() && i < other.size(); ++i) {
+        ModelNodePose &to = pose[i];
+        const ModelNodePose &from = other[i];
+        if (to.hasMatrix)
+            continue;
+        to.translation += (from.translation - to.translation) * amount;
+        to.rotation = QQuaternion::slerp(to.rotation, from.rotation, amount).normalized();
+        to.scale += (from.scale - to.scale) * amount;
+    }
+}
+
+QVector<QMatrix4x4> modelNodeMatrices(const ModelRig &rig, const ModelLocalPose &pose)
+{
     // Parents precede children, so one pass resolves the world matrices.
-    QVector<QMatrix4x4> world(nodeCount);
+    const int nodeCount = static_cast<int>(rig.nodes.size());
+    QVector<QMatrix4x4> matrices(nodeCount);
     for (int i = 0; i < nodeCount; ++i) {
-        const QMatrix4x4 local = localMatrix(rig.nodes[i], t[i], r[i], s[i]);
+        const QMatrix4x4 local = modelNodeMatrix(pose[i]);
         const int parent = rig.nodes[i].parent;
-        world[i] = (parent >= 0 && parent < i) ? world[parent] * local : local;
+        matrices[i] = (parent >= 0 && parent < i) ? matrices[parent] * local : local;
     }
 
     QMatrix4x4 norm;
     norm.scale(rig.restInvScale);
     norm.translate(-rig.restCentre);
+    for (QMatrix4x4 &m : matrices)
+        m = norm * m;
+    return matrices;
+}
 
+ModelPose modelPalette(const ModelRig &rig, const QVector<QMatrix4x4> &nodeMatrices)
+{
+    const int nodeCount = static_cast<int>(nodeMatrices.size());
     ModelPose pose;
     pose.palette.resize(rig.paletteSize);
     for (int i = 0; i < nodeCount && i < rig.paletteSize; ++i)
-        pose.palette[i] = norm * world[i];
+        pose.palette[i] = nodeMatrices[i];
     for (const ModelSkin &skin : rig.skins) {
         for (int j = 0; j < skin.joints.size(); ++j) {
             const int row = skin.paletteBase + j;
@@ -203,10 +224,15 @@ ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
             if (row < 0 || row >= rig.paletteSize || joint < 0 || joint >= nodeCount)
                 continue;
             const QMatrix4x4 ibm = j < skin.inverseBind.size() ? skin.inverseBind[j] : QMatrix4x4();
-            pose.palette[row] = norm * world[joint] * ibm;
+            pose.palette[row] = nodeMatrices[joint] * ibm;
         }
     }
     return pose;
+}
+
+ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
+{
+    return modelPalette(rig, modelNodeMatrices(rig, modelLocalPose(rig, animIndex, tSec)));
 }
 
 QVector<ModelRowBounds> modelRowBounds(const ModelRig &rig)

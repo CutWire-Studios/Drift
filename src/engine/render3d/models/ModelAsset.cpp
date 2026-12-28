@@ -508,6 +508,10 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
                     outPrim.material = it.value();
             }
             const int vertCount = rig->vertexCount() - baseVertex;
+            outPrim.firstVertex = baseVertex;
+            outPrim.vertexCount = vertCount;
+            outPrim.sourceNode = int(node - data->nodes);
+            outPrim.sourcePrimitive = int(pi);
             if (prim->indices) {
                 std::vector<cgltf_uint> unpacked(prim->indices->count);
                 if (!cgltf_accessor_unpack_indices(prim->indices, unpacked.data(), sizeof(cgltf_uint),
@@ -815,7 +819,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
     std::vector<PendingPrim> opaquePrims;
     std::vector<PendingPrim> blendPrims;
 
-    const auto appendMesh = [&](const cgltf_mesh *mesh, const float world[16]) {
+    const auto appendMesh = [&](const cgltf_mesh *mesh, const float world[16], int sourceNode) {
         for (cgltf_size pi = 0; pi < mesh->primitives_count; ++pi) {
             const cgltf_primitive *prim = &mesh->primitives[pi];
             if (prim->type != cgltf_primitive_type_triangles)
@@ -892,6 +896,10 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
             }
 
             const int vertCount = asset->vertexCount() - baseVertex;
+            outPrim.firstVertex = baseVertex;
+            outPrim.vertexCount = vertCount;
+            outPrim.sourceNode = sourceNode;
+            outPrim.sourcePrimitive = int(pi);
             if (prim->indices) {
                 const cgltf_accessor *idxAcc = prim->indices;
                 std::vector<cgltf_uint> unpacked(idxAcc->count);
@@ -947,7 +955,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
                 if (node->mesh) {
                     float world[16];
                     nodeWorldMatrix(node, world);
-                    appendMesh(node->mesh, world);
+                    appendMesh(node->mesh, world, int(node - data->nodes));
                     if (!asset)
                         return nullptr;
                 }
@@ -959,7 +967,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
         // No scene: every mesh at identity.
         float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         for (cgltf_size mi = 0; mi < data->meshes_count; ++mi) {
-            appendMesh(&data->meshes[mi], identity);
+            appendMesh(&data->meshes[mi], identity, -1);
             if (!asset)
                 return nullptr;
         }

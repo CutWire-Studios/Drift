@@ -303,6 +303,21 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     return true;
 }
 
+QJsonObject modelJson(const std::string &file, const ProceduralModelRig &rig)
+{
+    QJsonArray animations;
+    for (const ProceduralModelAnimation &animation : rig.animations) {
+        animations.append(QJsonObject{{QStringLiteral("name"), QString::fromStdString(animation.name)},
+                                      {QStringLiteral("duration"), animation.duration}});
+    }
+    QJsonArray nodes;
+    for (const std::string &node : rig.nodes)
+        nodes.append(QString::fromStdString(node));
+    return {{QStringLiteral("file"), QString::fromStdString(file)},
+            {QStringLiteral("animations"), animations},
+            {QStringLiteral("nodes"), nodes}};
+}
+
 QString untrustedMessage(const QString &id)
 {
     return QStringLiteral("%1 came with the project and its code has not been allowed to run on this device. "
@@ -500,6 +515,8 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
         o.insert(QStringLiteral("bounds"), bounds);
     o.insert(QStringLiteral("meshes"), meshes);
     o.insert(QStringLiteral("lights"), lights);
+    if (!models.isEmpty())
+        o.insert(QStringLiteral("models"), models);
     if (!targets.isEmpty())
         o.insert(QStringLiteral("targets"), targets);
     if (!passes.isEmpty())
@@ -791,6 +808,10 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
     out.stats = statsJson(scene);
     out.cameraRead = scene.cameraRead;
     out.timeRead = scene.timeRead;
+    if (eval.assets) {
+        for (const auto &[file, rig] : eval.assets->rigs)
+            out.models.append(modelJson(file, *rig));
+    }
     out.cameraMode = scene.hasCamera ? QStringLiteral("own") : QStringLiteral("world");
     if (!scene.ok()) {
         out.code = QStringLiteral("lua_error");
