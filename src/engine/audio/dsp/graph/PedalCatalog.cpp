@@ -77,7 +77,8 @@ std::vector<PedalSpec> buildSpecs()
          {lin("strength", "Strength", 1, 20, 6), lin("peak", "Target Peak", 0.5f, 1, 0.95f)}},
 
         // ---- voice ----
-        {"classic.pitch", "Pitch Shift", "voice", 300, {log("pitch", "Pitch", 0.5f, 2, 1, "x")}},
+        {"voice.pitch", "Pitch Shift", "voice", 300, {lin("pitch", "Pitch", -12f, 12, 1, "x")}},
+        {"classic.pitch", "Pitch Shift (Logarithmic)", "voice", 300, {log("pitch", "Pitch", 0.5f, 2, 1, "x")}},
         {"classic.darklord", "Dark Lord", "voice", 600,
          {lin("pitch", "Pitch", 0.6f, 0.95f, 0.8f, "x"), lin("echo_delay", "Echo Delay", 10, 100, 40, "ms"),
           lin("echo_decay", "Echo Decay", 0.1f, 0.9f, 0.4f), lin("grit", "Distortion", 0, 1, 0.3f)}},
@@ -86,7 +87,7 @@ std::vector<PedalSpec> buildSpecs()
 
         // ---- space ----
         {"classic.tremolo", "Tremolo", "space", 0,
-         {{"rate", "Rate", 0.1f, 200, 5, Scale::Log, "Hz", {"freq"}}, lin("depth", "Depth", 0, 1, 0.7f)}},
+         {{"rate", "Rate", 0.1f, 1000, 5, Scale::Log, "Hz", {"freq"}}, lin("depth", "Depth", 0, 1, 0.7f)}},
         {"classic.flanger", "Flanger", "space", 150,
          {{"rate", "Rate", 0.1f, 10, 0.5f, Scale::Log, "Hz", {"speed"}},
           lin("phase", "Stereo Phase", 0, 360, 90, "deg"), lin("delay", "Delay", 0, 30, 5, "ms"),
