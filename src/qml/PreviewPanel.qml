@@ -64,6 +64,14 @@ PanelFrame {
         height: (root.previewFullscreen ? parent.height : parent.height - bottomBar.height) - root.border.width * 2
         clip: true
 
+        // On the common parent, not on the OSD: Qt delivers hover to the topmost sibling only, so a
+        // HoverHandler in an item above the tools takes it from them.
+        HoverHandler {
+            readonly property point position: point.position
+            onPositionChanged: osd.wake()
+            onHoveredChanged: if (hovered) osd.wake()
+        }
+
         PreviewViewport {
             id: panelViewport
             anchors.fill: parent
