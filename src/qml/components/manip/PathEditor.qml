@@ -562,8 +562,10 @@ ManipOverlay {
         enabled: root.hasFrame
         onPointChanged: root.updateHover(hover.point.position, hover.point.modifiers)
         onHoveredChanged: {
-            if (!hover.hovered)
+            if (!hover.hovered) {
                 root.hoverInfo = { "kind": "none", "cursor": "", "c": -1, "v": -1, "x": 0, "y": 0, "nearFirst": false }
+                root.session.hoverReset()
+            }
         }
     }
 

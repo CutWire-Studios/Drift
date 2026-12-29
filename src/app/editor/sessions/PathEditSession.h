@@ -162,6 +162,8 @@ public:
     // DragSession.Device; each press picks its own hit size and behaviour from the device.
     // Returns {cursor, kind, x, y, c, v}: the ToolCursor shape for here, and what is under it.
     Q_INVOKABLE PathHoverView hover(const QPointF &vp, int modifiers, int device);
+    // The pointer left the canvas: no rubber band until it hovers again.
+    Q_INVOKABLE void hoverReset();
     // What the press landed on: "vertex", "handle", "segment", "body", "pen", "right" or "none". "none"
     // in the edit tool leaves the press to the caller (a marquee).
     Q_INVOKABLE QString press(const QPointF &vp, int modifiers, int device, int button);
@@ -228,7 +230,6 @@ private:
     void onCommitted();
     void onCancelled();
     bool oneShot(const QString &undoText, const std::function<bool()> &edit);
-    void hoverReset();
 
     AppController *m_app = nullptr;
     MaskingController *m_owner = nullptr;
@@ -261,6 +262,8 @@ private:
     } m_press;
 
     QPointF m_hover;
+    // A finger never hovers, so after a tap there is no pointer to stretch the rubber band to.
+    bool m_hoverValid = false;
     drift::manip::ManipModifiers m_hoverMods;
     QPointF m_marqueeOrigin;
     QRectF m_marquee;
