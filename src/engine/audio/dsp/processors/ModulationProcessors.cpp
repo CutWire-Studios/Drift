@@ -33,7 +33,7 @@ int delayLineLengthFor(double sampleRate, double maxSeconds)
 
 void TremoloProcessor::setRate(float hz)
 {
-    m_rate = juce::jlimit(0.01f, 20000.0f, hz);
+    m_rate = juce::jlimit(0.01f, 100000.0f, hz);
 }
 
 void TremoloProcessor::setDepth(float depth)
