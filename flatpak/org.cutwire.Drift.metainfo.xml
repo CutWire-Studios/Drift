@@ -89,7 +89,7 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.0.0" date="2026-12-26">
+    <release version="1.0.0" date="2026-12-30">
       <url type="details">https://github.com/CutWire-Studios/Drift/releases/tag/v1.0.0</url>
       <description>
         <p>Drift 1.0.0 adds 3D scenes with lights and shadows, screen and camera recording, a new
@@ -97,7 +97,8 @@
         Macs.</p>
         <ul>
           <li>3D scene maker: build scenes from a node graph or a script, with 3D text, clones,
-          materials, bloom and five scene templates</li>
+          materials, bloom and five scene templates, and play or pose the animations of GLB models
+          from a script</li>
           <li>3D lighting and camera: light clips, shadows, environments including HDR panoramas,
           tone mapping, depth of field and fog</li>
           <li>Projects: a new save format that stores a project in separate parts, with recovery
@@ -127,8 +128,8 @@
           <li>Translations: French (France) added and Japanese updated</li>
           <li>Fixes: effects on enlarged low-resolution footage no longer look blocky, HEVC block
           artifacts and jagged scaled clips are fixed, undo history no longer runs out of memory,
-          files with uppercase extensions can be imported, and masks and effects are kept through
-          transitions</li>
+          files with uppercase extensions can be imported, masks and effects are kept through
+          transitions, and playback resumes exactly where it was paused</li>
         </ul>
         <p>Thanks to @Kalana-Pankaja for recording, voice isolation, media repair, face blur and
         MCP work and many fixes; to @granthnk for text boxes, saved styles, timeline and export
