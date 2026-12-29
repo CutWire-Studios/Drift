@@ -606,6 +606,7 @@ private slots:
     void maskEditSessionMovesKeyframedRect();
     void pathEditSessionEditsPathKeyedMaskOutline();
     void pathEditSessionEditsShapePathAndCancels();
+    void pathEditSessionRubberBandNeedsHover();
     void maskEditSessionResizeRotateAndSnap();
     void maskEditSessionResizeFromCenter();
     void maskLockAspectPersistsAndGatesCornerResize();
@@ -16954,6 +16955,39 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     QCOMPARE(state.undoIndex(), undoDepth);
     QCOMPARE(state.shapeContoursAt(track, clip), beforeDrag);
     path->release(at, 0);
+    path->detach();
+}
+
+void EditorStateTest::pathEditSessionRubberBandNeedsHover()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    PathEditSession *path = state.masking()->pathEdit();
+    path->attachDraft(false);
+    path->setView({0, 0}, {400, 0}, {400, 400}, {0, 400}, 400, 400);
+    const QString none = QStringLiteral("M0 0");
+    const int mouse = int(drift::manip::DragSession::Device::Mouse);
+    const int touch = int(drift::manip::DragSession::Device::Touch);
+
+    // A tap leaves only the point: there is no pointer to stretch a line to.
+    path->press({100, 100}, 0, touch, 1);
+    path->release({100, 100}, 0);
+    QCOMPARE(path->vertexCount(), 1);
+    QCOMPARE(path->rubberSvg(), none);
+
+    // A mouse press without a hover before it starts at the press, not at the top-left corner.
+    path->clearDraft();
+    path->press({200, 100}, 0, mouse, 1);
+    QCOMPARE(path->rubberSvg(), none);
+    path->release({200, 100}, 0);
+    QVERIFY(path->rubberSvg().endsWith(QStringLiteral("L200.00 100.00")));
+
+    path->hover({300, 250}, 0, mouse);
+    QVERIFY(path->rubberSvg().startsWith(QStringLiteral("M200.00 100.00")));
+    QVERIFY(path->rubberSvg().endsWith(QStringLiteral("L300.00 250.00")));
+
+    path->hoverReset();
+    QCOMPARE(path->rubberSvg(), none);
     path->detach();
 }
 

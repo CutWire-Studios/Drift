@@ -2,7 +2,8 @@ import QtQuick
 import Drift
 
 // The preview's on-screen controls, kept off the picture until they are wanted: they fade in when
-// the pointer moves over the preview and out again after a couple of idle seconds. They hold
+// the pointer moves over the preview (the host calls wake()) and out again after a couple of idle
+// seconds. They hold
 // while hovered, while one of their popups is open, and while a tool is mid-drag.
 Item {
     id: osd
@@ -21,14 +22,6 @@ Item {
     function wake() {
         awake = true
         idleTimer.restart()
-    }
-
-    // Passive, so the tools underneath still get their own hover and cursors.
-    HoverHandler {
-        id: pointerHover
-        readonly property point position: point.position
-        onPositionChanged: osd.wake()
-        onHoveredChanged: if (hovered) osd.wake()
     }
 
     Timer {

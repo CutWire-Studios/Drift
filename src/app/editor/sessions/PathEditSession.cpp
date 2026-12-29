@@ -274,6 +274,7 @@ PathHoverView PathEditSession::hover(const QPointF &vp, int modifiers, int devic
 {
     m_hover = vp;
     m_hoverMods = modifiersOf(modifiers);
+    m_hoverValid = device != int(DragSession::Device::Touch);
     PathHoverView out;
     out.x = vp.x();
     out.y = vp.y();
@@ -314,6 +315,14 @@ PathHoverView PathEditSession::hover(const QPointF &vp, int modifiers, int devic
     return out;
 }
 
+void PathEditSession::hoverReset()
+{
+    if (!m_hoverValid)
+        return;
+    m_hoverValid = false;
+    bump();
+}
+
 QString PathEditSession::press(const QPointF &vp, int modifiers, int device, int button)
 {
     if (!attached())
@@ -321,6 +330,8 @@ QString PathEditSession::press(const QPointF &vp, int modifiers, int device, int
     m_press = {};
     m_press.vp = vp;
     m_press.device = device;
+    m_hover = vp;
+    m_hoverValid = device != int(DragSession::Device::Touch);
     const ManipModifiers mm = modifiersOf(modifiers);
     const Qt::KeyboardModifiers q = Qt::KeyboardModifiers::fromInt(modifiers);
     const bool shift = q.testFlag(Qt::ShiftModifier);
@@ -415,6 +426,7 @@ void PathEditSession::move(const QPointF &vp, int modifiers)
 {
     if (!m_press.active || !gesturing())
         return;
+    m_hover = vp;
     if (!m_core.drag(vp, modifiersOf(modifiers)))
         return;
     m_press.moved = true;
@@ -673,7 +685,7 @@ QList<PathHandleView> PathEditSession::handleList() const
 
 QString PathEditSession::rubberSvg() const
 {
-    if (!penMode() || !penActive())
+    if (!penMode() || !penActive() || !m_hoverValid || gesturing())
         return QStringLiteral("M0 0");
     return m_core.rubberSvg(m_hover, m_hoverMods);
 }
