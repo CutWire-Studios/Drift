@@ -308,6 +308,27 @@ Column {
             EditorState.playheadSeconds, v)
     }
 
+    function addKeyAtPlayhead() {
+        EditorState.showKeyframeGraphProperty(root.propDef.key)
+        if (root.aspectPartnerKey === "") {
+            EditorState.setClipKeyframe(
+                EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
+                EditorState.playheadSeconds, root.currentValue)
+            return
+        }
+        const partner = EditorState.propertyValueAt(
+            EditorState.selectedTrack, EditorState.selectedClip,
+            root.aspectPartnerKey, EditorState.inspectorPlayheadSeconds, root.aspectPartnerDef)
+        EditorState.beginEditGroup()
+        EditorState.setClipKeyframe(
+            EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
+            EditorState.playheadSeconds, root.currentValue)
+        EditorState.setClipKeyframe(
+            EditorState.selectedTrack, EditorState.selectedClip, root.aspectPartnerKey,
+            EditorState.playheadSeconds, partner)
+        EditorState.endEditGroup(qsTr("Add keyframes"))
+    }
+
     // Read from the engine: the segment's easing is not a field on the key, and the preset
     // match is what the button's tooltip names.
     readonly property var easingState: {
@@ -583,10 +604,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 keyframeList: root.keyframeList
                 label: root.propDef.label
-                onAddRequested: {
-                    EditorState.showKeyframeGraphProperty(root.propDef.key)
-                    root.commitValue(root.currentValue)
-                }
+                onAddRequested: root.addKeyAtPlayhead()
                 onRemoveRequested: {
                     EditorState.showKeyframeGraphProperty(root.propDef.key)
                     EditorState.removeClipKeyframe(
@@ -617,10 +635,7 @@ Column {
             height: root.keyButtonSize
             keyframeList: root.keyframeList
             label: root.propDef.label
-            onAddRequested: {
-                EditorState.showKeyframeGraphProperty(root.propDef.key)
-                root.commitValue(root.currentValue)
-            }
+            onAddRequested: root.addKeyAtPlayhead()
         }
 
         Row {
