@@ -7,119 +7,31 @@ import Drift
 ThemedDialog {
     id: root
 
-    property var rows: []
+    // Optional override model used by RelinkMediaDialog_Preview.qml so previews do not mutate bin state.
+    property var previewModel: null
     property bool showPrefixRemap: false
     property bool matchTranscoded: false
     property bool ignoreSize: false
 
-    readonly property int resolvedCount: {
-        let n = 0
-        for (let i = 0; i < root.rows.length; ++i) {
-            if (root.rows[i].newPath !== "")
-                ++n
-        }
-        return n
-    }
+    readonly property var activeModel: root.previewModel ? root.previewModel : EditorState.bin.relinkModel
+    readonly property int rowCount: root.activeModel ? root.activeModel.count : 0
+    readonly property int resolvedCount: root.activeModel ? root.activeModel.resolvedCount : 0
 
     title: qsTr("Relink missing media")
-    preferredWidth: 780
+    preferredWidth: Theme.dialogWidthLg
     showAccept: false
     rejectText: qsTr("Keep offline")
 
-    function reloadMissing(): void {
-        const missing = EditorState.bin.missingMedia()
-        const list = missing.ok ? missing.missing : []
-        const next = []
-        for (let i = 0; i < list.length; ++i) {
-            const m = list[i]
-            next.push({
-                asset: m.asset,
-                name: m.name,
-                oldPath: m.path,
-                clips: m.clips,
-                newPath: "",
-                candidates: [],
-                reason: ""
-            })
-        }
-        root.rows = next
-        if (next.length > 0 && oldPrefixField.text === "") {
-            const norm = next[0].oldPath.replace(/\\/g, "/")
-            const slash = norm.lastIndexOf("/")
-            oldPrefixField.text = slash >= 0 ? norm.substring(0, slash) : ""
-        }
-    }
-
     function openDialog(): void {
         EditorState.bin.cancelRelinkScan()
-        root.reloadMissing()
+        EditorState.bin.loadMissingForRelink()
+        if (oldPrefixField.text === "")
+            oldPrefixField.text = EditorState.bin.relinkModel.defaultOldPrefix()
         open()
     }
 
-    function setRowTarget(oldPath: string, newPath: string): void {
-        const next = root.rows.slice()
-        for (let i = 0; i < next.length; ++i) {
-            if (next[i].oldPath === oldPath) {
-                next[i] = Object.assign({}, next[i], { newPath: newPath })
-                break
-            }
-        }
-        root.rows = next
-    }
-
-    function applyReportMatches(report: var): void {
-        const relinkedMap = {}
-        const relinked = report.relinked || []
-        for (let i = 0; i < relinked.length; ++i)
-            relinkedMap[relinked[i].from] = relinked[i].to
-
-        const missMap = {}
-        const miss = report.still_missing || []
-        for (let i = 0; i < miss.length; ++i)
-            missMap[miss[i].path] = miss[i]
-
-        const next = root.rows.slice()
-        for (let i = 0; i < next.length; ++i) {
-            const r = next[i]
-            if (relinkedMap[r.oldPath]) {
-                next[i] = Object.assign({}, r, {
-                    newPath: relinkedMap[r.oldPath],
-                    candidates: [],
-                    reason: ""
-                })
-            } else if (missMap[r.oldPath]) {
-                const m = missMap[r.oldPath]
-                next[i] = Object.assign({}, r, {
-                    candidates: m.candidates || [],
-                    reason: m.reason || ""
-                })
-            }
-        }
-        root.rows = next
-    }
-
-    function applyMapUpdates(map: var): void {
-        const next = root.rows.slice()
-        for (let i = 0; i < next.length; ++i) {
-            const p = next[i].oldPath
-            if (map[p]) {
-                next[i] = Object.assign({}, next[i], {
-                    newPath: map[p],
-                    candidates: [],
-                    reason: ""
-                })
-            }
-        }
-        root.rows = next
-    }
-
     function applySelected(): void {
-        const remap = {}
-        for (let i = 0; i < root.rows.length; ++i) {
-            if (root.rows[i].newPath !== "")
-                remap[root.rows[i].oldPath] = root.rows[i].newPath
-        }
-        const reply = EditorState.bin.applyRelinkMap(remap)
+        const reply = EditorState.bin.applySelectedRelinks()
         if (!reply.ok) {
             Toasts.warning(reply.detail || reply.error)
             return
@@ -130,8 +42,6 @@ ThemedDialog {
         Toasts.success(msg)
         if (reply.still_missing_n === 0)
             root.close()
-        else
-            root.reloadMissing()
     }
 
     onClosed: EditorState.bin.cancelRelinkScan()
@@ -146,12 +56,12 @@ ThemedDialog {
                 Toasts.warning(report.detail || report.error)
                 return
             }
-            root.applyReportMatches(report)
+            EditorState.bin.applyRelinkReportToModel(report)
         }
     }
 
     contentItem: ColumnLayout {
-        width: parent ? parent.width : 740
+        width: parent ? parent.width : Theme.dialogWidthLg
         spacing: Theme.spacingMd
 
         RowLayout {
@@ -162,7 +72,7 @@ ThemedDialog {
                 variant: "secondary"
                 glyph: Theme.icons.folder
                 text: qsTr("Search folder…")
-                enabled: !EditorState.bin.relinkScanning && FileDialogs.supportsDirectoryPicker() && root.rows.length > 0
+                enabled: !EditorState.bin.relinkScanning && FileDialogs.supportsDirectoryPicker() && root.rowCount > 0
                 tooltip: qsTr("Search a folder and its subfolders recursively for missing media")
                 onClicked: {
                     const url = FileDialogs.openDirectory(qsTr("Search folder for missing media"))
@@ -250,7 +160,7 @@ ThemedDialog {
                         if (!reply.ok)
                             Toasts.warning(reply.detail || reply.error)
                         else
-                            root.applyReportMatches(reply)
+                            EditorState.bin.applyRelinkReportToModel(reply)
                     }
                 }
             }
@@ -261,15 +171,15 @@ ThemedDialog {
             visible: EditorState.bin.relinkScanning
             spacing: Theme.spacingSm
 
-            Text {
+            ThemedLabel {
                 Layout.fillWidth: true
+                tone: "muted"
+                size: "xs"
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
                 text: qsTr("Scanning… %1 files checked, %2 matched")
                           .arg(EditorState.bin.relinkScanFiles)
                           .arg(EditorState.bin.relinkScanMatched)
-                color: Theme.mutedForeground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-                elide: Text.ElideRight
             }
 
             ThemedButton {
@@ -279,54 +189,57 @@ ThemedDialog {
             }
         }
 
-        Text {
+        ThemedLabel {
             Layout.fillWidth: true
-            text: qsTr("%n missing", "", root.rows.length)
+            tone: "muted"
+            size: "xs"
+            text: qsTr("%n missing", "", root.rowCount)
                   + "  ·  " + qsTr("%1 ready to relink").arg(root.resolvedCount)
-            color: Theme.mutedForeground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeXs
         }
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 300
+            Layout.preferredHeight: Theme.dialogWidthSm * 0.8
             color: Theme.c.interchange.panelBackground
             border.width: Theme.c.interchange.borderWidth
             border.color: Theme.c.interchange.panelBorder
             radius: Theme.radiusMd
 
-            Text {
+            ThemedLabel {
                 anchors.centerIn: parent
-                visible: root.rows.length === 0
+                visible: root.rowCount === 0
+                tone: "muted"
+                size: "sm"
                 text: qsTr("All project media is online.")
-                color: Theme.mutedForeground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSm
             }
 
             ListView {
                 id: missingList
                 anchors.fill: parent
                 anchors.margins: Theme.spacingXs
-                visible: root.rows.length > 0
+                visible: root.rowCount > 0
                 clip: true
                 spacing: Theme.spacingXs
-                model: root.rows
+                model: root.activeModel
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: AppScrollBar {}
 
                 delegate: Rectangle {
                     id: rowCard
 
-                    required property var modelData
+                    required property string name
+                    required property string oldPath
+                    required property string newPath
+                    required property var candidates
+                    required property string reason
                     required property int index
 
-                    readonly property bool isResolved: rowCard.modelData.newPath !== ""
-                    readonly property bool isAmbiguous: !rowCard.isResolved && (rowCard.modelData.candidates || []).length > 1
+                    readonly property bool isResolved: rowCard.newPath !== ""
+                    readonly property var candidateList: rowCard.candidates || []
+                    readonly property bool isAmbiguous: !rowCard.isResolved && rowCard.candidateList.length > 1
 
                     width: missingList.width
-                    height: 46
+                    height: Theme.controlHeight + Theme.spacingLg
                     radius: Theme.radiusSm
                     color: rowHover.hovered ? Theme.c.interchange.itemHover : "transparent"
 
@@ -352,31 +265,31 @@ ThemedDialog {
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 2
 
-                            Text {
+                            ThemedLabel {
                                 Layout.fillWidth: true
-                                text: rowCard.modelData.name || rowCard.modelData.oldPath
-                                color: Theme.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSm
+                                tone: "default"
+                                size: "sm"
                                 font.weight: Font.Medium
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
+                                text: rowCard.name || rowCard.oldPath
                             }
 
-                            Text {
+                            ThemedLabel {
                                 Layout.fillWidth: true
-                                text: rowCard.modelData.oldPath
-                                color: Theme.mutedForeground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeXs
+                                tone: "muted"
+                                size: "xs"
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideMiddle
+                                text: rowCard.oldPath
                             }
 
                             HoverHandler { id: oldPathHover }
 
                             ThemedToolTip {
                                 visible: oldPathHover.hovered
-                                text: rowCard.modelData.oldPath
-                                      + (rowCard.modelData.reason ? "\n" + rowCard.modelData.reason : "")
+                                text: rowCard.oldPath
+                                      + (rowCard.reason ? "\n" + rowCard.reason : "")
                             }
                         }
 
@@ -387,12 +300,12 @@ ThemedDialog {
                             ThemedComboBox {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
-                                visible: !rowCard.isResolved && (rowCard.modelData.candidates || []).length > 1
-                                model: [qsTr("Select match…")].concat(rowCard.modelData.candidates || [])
+                                visible: !rowCard.isResolved && rowCard.candidateList.length > 1
+                                model: [qsTr("Select match…")].concat(rowCard.candidateList)
                                 currentIndex: 0
                                 onActivated: (idx) => {
                                     if (idx > 0)
-                                        root.setRowTarget(rowCard.modelData.oldPath, rowCard.modelData.candidates[idx - 1])
+                                        EditorState.bin.setRelinkRowTarget(rowCard.oldPath, rowCard.candidateList[idx - 1])
                                 }
                             }
 
@@ -404,7 +317,7 @@ ThemedDialog {
                                 Text {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: rowCard.modelData.newPath
+                                    text: rowCard.newPath
                                     color: Theme.constructive
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeXs
@@ -414,26 +327,26 @@ ThemedDialog {
 
                                     ThemedToolTip {
                                         visible: newPathHover.hovered
-                                        text: rowCard.modelData.newPath
+                                        text: rowCard.newPath
                                     }
                                 }
 
                                 IconButton {
                                     glyph: Theme.icons.x
                                     tooltip: qsTr("Clear match")
-                                    onClicked: root.setRowTarget(rowCard.modelData.oldPath, "")
+                                    onClicked: EditorState.bin.setRelinkRowTarget(rowCard.oldPath, "")
                                 }
                             }
 
-                            Text {
+                            ThemedLabel {
                                 anchors.fill: parent
                                 verticalAlignment: Text.AlignVCenter
-                                visible: !rowCard.isResolved && (rowCard.modelData.candidates || []).length <= 1
-                                text: rowCard.modelData.reason || qsTr("Not found")
-                                color: Theme.mutedForeground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeXs
+                                visible: !rowCard.isResolved && rowCard.candidateList.length <= 1
+                                tone: "muted"
+                                size: "xs"
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
+                                text: rowCard.reason || qsTr("Not found")
                             }
                         }
 
@@ -442,11 +355,11 @@ ThemedDialog {
                             glyph: Theme.icons.folder
                             tooltip: qsTr("Locate file manually (also checks sibling files in the same folder)")
                             onClicked: {
-                                const url = FileDialogs.openFile(qsTr("Locate %1").arg(rowCard.modelData.name || ""), [])
+                                const url = FileDialogs.openFile(qsTr("Locate %1").arg(rowCard.name || ""), [])
                                 if (url && url.toString() !== "") {
                                     const found = EditorState.bin.probeRelinkCandidatesForFile(
-                                        rowCard.modelData.oldPath, url, root.matchTranscoded, root.ignoreSize)
-                                    root.applyMapUpdates(found)
+                                        rowCard.oldPath, url, root.matchTranscoded, root.ignoreSize)
+                                    EditorState.bin.applyRelinkMapToModel(found)
                                 }
                             }
                         }

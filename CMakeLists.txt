@@ -1940,6 +1940,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/TrackerListModel.cpp
     src/app/bin/MediaBinController.h
     src/app/bin/MediaBinController.cpp
+    src/app/bin/RelinkMediaModel.h
+    src/app/bin/RelinkMediaModel.cpp
     src/app/bin/SourceLabController.h
     src/app/bin/SourceLabController.cpp
     src/app/bin/MediaRepairController.h

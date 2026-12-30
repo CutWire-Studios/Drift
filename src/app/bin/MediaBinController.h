@@ -3,6 +3,7 @@
 #include "core/project/media/MediaAsset.h"
 #include "app/bin/BinFolderListModel.h"
 #include "app/bin/MediaBinHealth.h"
+#include "app/bin/RelinkMediaModel.h"
 
 #include <QAtomicInt>
 #include <QJsonObject>
@@ -30,6 +31,7 @@ class MediaBinController : public QObject
     Q_OBJECT
 
     Q_PROPERTY(BinFolderListModel *folderModel READ folderModel CONSTANT FINAL)
+    Q_PROPERTY(RelinkMediaModel *relinkModel READ relinkModel CONSTANT FINAL)
     // Which bin folder is currently being viewed; empty = bin root. Transient navigation state —
     // not persisted, not undoable, same treatment as mediaGridMode's touch-only sibling.
     Q_PROPERTY(QString currentFolderId READ currentFolderId WRITE setCurrentFolderId
@@ -59,6 +61,7 @@ public:
     ~MediaBinController() override;
 
     BinFolderListModel *folderModel() { return &m_folderModel; }
+    RelinkMediaModel *relinkModel() { return &m_relinkModel; }
     QString currentFolderId() const { return m_currentFolderId; }
     void setCurrentFolderId(const QString &folderId);
     bool importingFolder() const { return m_importingFolder; }
@@ -186,6 +189,12 @@ public:
                                                          bool ignoreSize = false) const;
     // Applies an explicit oldPath -> newPath map as one undoable edit.
     Q_INVOKABLE drift::RelinkReport applyRelinkMap(const QVariantMap &remapVariant);
+    // Refreshes relinkModel from the current missing media list.
+    Q_INVOKABLE void loadMissingForRelink();
+    Q_INVOKABLE void setRelinkRowTarget(const QString &oldPath, const QString &newPath);
+    Q_INVOKABLE void applyRelinkReportToModel(const drift::RelinkReport &report);
+    Q_INVOKABLE void applyRelinkMapToModel(const QVariantMap &map);
+    Q_INVOKABLE drift::RelinkReport applySelectedRelinks();
     // Removes (or with dryRun lists) the assets no clip uses, composites and stabilize sources kept.
     Q_INVOKABLE drift::RemoveReport removeUnusedAssets(bool dryRun);
 
@@ -250,6 +259,7 @@ private:
 
     AppController *m_app = nullptr;
     BinFolderListModel m_folderModel;
+    RelinkMediaModel m_relinkModel;
     QString m_currentFolderId;
     bool m_importingFolder = false;
     QString m_replacingAssetId;

@@ -1527,6 +1527,16 @@ QJsonObject McpDispatcher::opRelinkMedia(const RelinkMediaArgs &args)
         json.insert(QStringLiteral("to"), *args.to);
     if (args.search_dir)
         json.insert(QStringLiteral("search_dir"), *args.search_dir);
+    if (args.remap) {
+        QJsonObject remapObj;
+        for (auto it = args.remap->cbegin(); it != args.remap->cend(); ++it)
+            remapObj.insert(it.key(), it.value());
+        json.insert(QStringLiteral("remap"), remapObj);
+    }
+    if (args.match_transcoded)
+        json.insert(QStringLiteral("match_transcoded"), *args.match_transcoded);
+    if (args.ignore_size)
+        json.insert(QStringLiteral("ignore_size"), *args.ignore_size);
     if (args.dry_run)
         json.insert(QStringLiteral("dry_run"), *args.dry_run);
     return relinkReportJson(m_controller->bin()->relinkMedia(json));

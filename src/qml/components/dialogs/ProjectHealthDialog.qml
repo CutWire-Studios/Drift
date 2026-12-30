@@ -57,26 +57,6 @@ ThemedDialog {
         root.refresh()
     }
 
-    function relinkText(reply) {
-        return reply.still_missing_n > 0
-               ? qsTr("Relinked %n file(s), %1 still missing", "", reply.n).arg(reply.still_missing_n)
-               : qsTr("Relinked %n file(s)", "", reply.n)
-    }
-
-    function searchFolder() {
-        const url = FileDialogs.openDirectory(qsTr("Search folder for missing media"))
-        if (!url || url.toString() === "")
-            return
-        root.finish(EditorState.bin.relinkSearchFolder(url, false), root.relinkText)
-    }
-
-    function openRelink() {
-        const first = root.missingMedia.length > 0 ? root.missingMedia[0].path : ""
-        fromField.text = first.substring(0, Math.max(0, first.replace(/\\/g, "/").lastIndexOf("/")))
-        toField.text = ""
-        relinkDialog.open()
-    }
-
     ThemedDialog {
         id: removeDialog
 
@@ -116,55 +96,6 @@ ThemedDialog {
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     text: modelData.name
-                }
-            }
-        }
-    }
-
-    ThemedDialog {
-        id: relinkDialog
-
-        title: qsTr("Relink folder")
-        acceptText: qsTr("Relink")
-        preferredWidth: Theme.dialogWidthMd
-        acceptOnReturn: false
-
-        onAccepted: root.finish(EditorState.bin.relinkFolder(fromField.text, toField.text, false), root.relinkText)
-
-        contentItem: Column {
-            spacing: Theme.spacingLg
-            width: parent ? parent.width : 400
-
-            ThemedLabel {
-                width: parent.width
-                text: qsTr("Missing files under the old folder are pointed at the same place under the new one.")
-            }
-            ThemedLabel { text: qsTr("Old folder") }
-            ThemedTextField {
-                id: fromField
-                width: parent.width
-                placeholderText: qsTr("D:/footage")
-            }
-            ThemedLabel { text: qsTr("New folder") }
-            Row {
-                width: parent.width
-                spacing: Theme.spacingSm
-
-                ThemedTextField {
-                    id: toField
-                    width: parent.width - browseButton.width - parent.spacing
-                }
-                ThemedButton {
-                    id: browseButton
-                    variant: "secondary"
-                    text: qsTr("Browse…")
-                    visible: FileDialogs.supportsDirectoryPicker()
-                    onClicked: {
-                        const url = FileDialogs.openDirectory(qsTr("New folder"))
-                        if (url && url.toString() !== "")
-                            toField.text = decodeURIComponent(url.toString())
-                                                   .replace(/^file:\/\/\/(?=[A-Za-z]:)/, "").replace(/^file:\/\//, "")
-                    }
                 }
             }
         }

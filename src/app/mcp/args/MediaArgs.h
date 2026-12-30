@@ -62,6 +62,9 @@ struct RelinkMediaArgs
     std::optional<QString> from;
     std::optional<QString> to;
     std::optional<QString> search_dir;
+    std::optional<QMap<QString, QString>> remap;
+    std::optional<bool> match_transcoded;
+    std::optional<bool> ignore_size;
     std::optional<bool> dry_run;
 };
 

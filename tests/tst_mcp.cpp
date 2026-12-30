@@ -5692,11 +5692,54 @@ void McpTest::relinkMediaMovesAFolder()
     QCOMPARE(siblingMap.value(QStringLiteral("D:\\Footage\\CameraRaw.avi")).toString(),
              nasDir + QStringLiteral("/CameraRaw.mov"));
 
+    // RelinkMediaModel surgical row updates.
+    state.bin()->loadMissingForRelink();
+    RelinkMediaModel *model = state.bin()->relinkModel();
+    QVERIFY(model->count() >= 3);
+    QSignalSpy dataChangedSpy(model, &QAbstractItemModel::dataChanged);
+    state.bin()->setRelinkRowTarget(QStringLiteral("D:\\Footage\\WinClip.mov"),
+                                    nasDir + QStringLiteral("/WinClip.mov"));
+    QCOMPARE(model->resolvedCount(), 1);
+    QCOMPARE(dataChangedSpy.count(), 1);
+
     const drift::RelinkReport applied = state.bin()->applyRelinkMap(siblingMap);
     QVERIFY(applied.ok);
     QCOMPARE(project.asset(QStringLiteral("win"))->path, nasDir + QStringLiteral("/WinClip.mov"));
     QCOMPARE(project.asset(QStringLiteral("caps"))->path, nasDir + QStringLiteral("/caps_clip.mp4"));
     QCOMPARE(project.asset(QStringLiteral("raw"))->path, nasDir + QStringLiteral("/CameraRaw.mov"));
+
+    // applyRelinkMap reports refused entries with reasons instead of dropping silently.
+    const QVariantMap badMap{
+        {QStringLiteral("D:\\Missing\\Ghost.mov"), nasDir + QStringLiteral("/does_not_exist.mov")},
+        {QStringLiteral("D:\\Missing\\Owned.mov"), nasDir + QStringLiteral("/WinClip.mov")},
+    };
+    drift::MediaAsset ghostAsset;
+    ghostAsset.id = QStringLiteral("ghost");
+    ghostAsset.name = QStringLiteral("Ghost.mov");
+    ghostAsset.path = QStringLiteral("D:\\Missing\\Ghost.mov");
+    ghostAsset.kind = drift::MediaKind::Video;
+    project.addAsset(ghostAsset);
+    drift::MediaAsset ownedTargetAsset;
+    ownedTargetAsset.id = QStringLiteral("owned_target");
+    ownedTargetAsset.name = QStringLiteral("Owned.mov");
+    ownedTargetAsset.path = QStringLiteral("D:\\Missing\\Owned.mov");
+    ownedTargetAsset.kind = drift::MediaKind::Video;
+    project.addAsset(ownedTargetAsset);
+
+    const drift::RelinkReport badReport = state.bin()->applyRelinkMap(badMap);
+    QVERIFY(badReport.ok);
+    QCOMPARE(badReport.n, 0);
+    QCOMPARE(badReport.still_missing.size(), 2);
+    bool sawNoFile = false;
+    bool sawAlreadyOwned = false;
+    for (const drift::RelinkRow &row : badReport.still_missing) {
+        if (row.reason == QLatin1String("no file there"))
+            sawNoFile = true;
+        if (row.reason.contains(QLatin1String("already uses")))
+            sawAlreadyOwned = true;
+    }
+    QVERIFY(sawNoFile);
+    QVERIFY(sawAlreadyOwned);
 }
 
 namespace {

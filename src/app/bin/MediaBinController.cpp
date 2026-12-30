@@ -1908,6 +1908,61 @@ struct SearchResolveResult
     int unresolvedCount = 0;
 };
 
+struct DirectoryIndexResult
+{
+    QHash<QString, QStringList> foundByLowerName;
+    QHash<QString, QStringList> foundByLowerStem;
+    int seen = 0;
+    bool truncated = false;
+    bool cancelled = false;
+};
+
+DirectoryIndexResult indexDirectoryFiles(
+    const QString &searchDir,
+    bool recursive,
+    const QSet<QString> &wantedLowerNames,
+    const QSet<QString> &wantedLowerStems,
+    bool matchTranscoded,
+    int maxFiles,
+    const std::function<bool(int seen, int approxMatched)> &onProgress = {})
+{
+    DirectoryIndexResult out;
+    QSet<QString> approxMatched;
+    const QDirIterator::IteratorFlags flags =
+        recursive ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags;
+    QDirIterator it(searchDir, QDir::Files | QDir::NoDotAndDotDot, flags);
+    while (it.hasNext()) {
+        if (onProgress && (out.seen & 127) == 0 && !onProgress(out.seen, int(approxMatched.size()))) {
+            out.cancelled = true;
+            break;
+        }
+        if (maxFiles > 0 && out.seen >= maxFiles) {
+            out.truncated = true;
+            break;
+        }
+        ++out.seen;
+        const QString path = it.next();
+        const QString fname = it.fileName();
+        const QString lname = fname.toLower();
+        if (wantedLowerNames.contains(lname)) {
+            out.foundByLowerName[lname].append(path);
+            approxMatched.insert(lname);
+        }
+        if (matchTranscoded) {
+            const QString lstem = crossPlatformStemLower(fname);
+            if (wantedLowerStems.contains(lstem) && isSupportedMediaExtension(fileExtensionLower(fname))) {
+                out.foundByLowerStem[lstem].append(path);
+                approxMatched.insert(lstem);
+            }
+        }
+        if (onProgress && (out.seen % 500) == 0 && !onProgress(out.seen, int(approxMatched.size()))) {
+            out.cancelled = true;
+            break;
+        }
+    }
+    return out;
+}
+
 SearchResolveResult resolveSearchMatches(
     const QList<MissingSnapshotEntry> &missingEntries,
     const QHash<QString, QPair<QString, QString>> &ownerByKey,
@@ -2131,6 +2186,12 @@ drift::RelinkReport MediaBinController::relinkMedia(const QJsonObject &args)
     const bool dryRun = args.value(QStringLiteral("dry_run")).toBool();
     const bool matchTranscoded = args.value(QStringLiteral("match_transcoded")).toBool();
     const bool ignoreSize = args.value(QStringLiteral("ignore_size")).toBool();
+    const bool hasRemap = args.contains(QStringLiteral("remap")) && args.value(QStringLiteral("remap")).isObject();
+    if (hasRemap) {
+        if (!from.isEmpty() || !to.isEmpty() || !searchDir.isEmpty())
+            return fail("bad_args", QStringLiteral("Give remap, or from/to, or search_dir — not a combination"));
+        return applyRelinkMap(args.value(QStringLiteral("remap")).toObject().toVariantMap());
+    }
     const bool byPrefix = !from.isEmpty() || !to.isEmpty();
     if (byPrefix == !searchDir.isEmpty())
         return fail("bad_args", QStringLiteral("Give from and to (a folder or drive that moved), or search_dir (where "
@@ -2248,30 +2309,14 @@ drift::RelinkReport MediaBinController::relinkMedia(const QJsonObject &args)
             if (matchTranscoded && !lstem.isEmpty())
                 wantedLowerStems.insert(lstem);
         }
-        QHash<QString, QStringList> foundByLowerName;
-        QHash<QString, QStringList> foundByLowerStem;
+        DirectoryIndexResult indexed;
         if (!missingEntries.isEmpty()) {
-            int seen = 0;
-            QDirIterator it(searchDir, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-            while (it.hasNext()) {
-                if (++seen > 200000) {
-                    truncated = true;
-                    break;
-                }
-                const QString path = it.next();
-                const QString fname = it.fileName();
-                const QString lname = fname.toLower();
-                if (wantedLowerNames.contains(lname))
-                    foundByLowerName[lname].append(path);
-                if (matchTranscoded) {
-                    const QString lstem = crossPlatformStemLower(fname);
-                    if (wantedLowerStems.contains(lstem) && isSupportedMediaExtension(fileExtensionLower(fname)))
-                        foundByLowerStem[lstem].append(path);
-                }
-            }
+            indexed = indexDirectoryFiles(searchDir, /*recursive=*/true, wantedLowerNames,
+                                          wantedLowerStems, matchTranscoded, 200000);
+            truncated = indexed.truncated;
         }
         SearchResolveResult res = resolveSearchMatches(
-            missingEntries, ownerByKey, {}, foundByLowerName, foundByLowerStem, truncated,
+            missingEntries, ownerByKey, {}, indexed.foundByLowerName, indexed.foundByLowerStem, truncated,
             SearchMatchOptions{matchTranscoded, ignoreSize, 10});
         remap = std::move(res.remap);
         stillMissing = std::move(res.stillMissing);
@@ -2423,61 +2468,39 @@ void MediaBinController::startRelinkScan(const QUrl &folderUrl, bool matchTransc
     m_workers.start([this, gen, searchDir, missingEntries = std::move(missingEntries),
                      ownerByKey = std::move(ownerByKey), wantedLowerNames = std::move(wantedLowerNames),
                      wantedLowerStems = std::move(wantedLowerStems), matchTranscodedExtensions, ignoreSize]() {
-        QHash<QString, QStringList> foundByLowerName;
-        QHash<QString, QStringList> foundByLowerStem;
-        QSet<QString> approxMatchedAssets;
-        int seen = 0;
-        bool truncated = false;
-        bool cancelled = false;
-
+        DirectoryIndexResult indexed;
         if (!missingEntries.isEmpty()) {
-            QDirIterator it(searchDir, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-            while (it.hasNext()) {
-                if ((seen & 127) == 0 && (m_relinkScanCancel.loadRelaxed() != 0 || m_relinkScanGen.loadRelaxed() != gen)) {
-                    cancelled = true;
-                    break;
-                }
-                ++seen;
-                const QString path = it.next();
-                const QString fname = it.fileName();
-                const QString lname = fname.toLower();
-                if (wantedLowerNames.contains(lname)) {
-                    foundByLowerName[lname].append(path);
-                    approxMatchedAssets.insert(lname);
-                }
-                if (matchTranscodedExtensions) {
-                    const QString lstem = crossPlatformStemLower(fname);
-                    if (wantedLowerStems.contains(lstem) && isSupportedMediaExtension(fileExtensionLower(fname))) {
-                        foundByLowerStem[lstem].append(path);
-                        approxMatchedAssets.insert(lstem);
+            indexed = indexDirectoryFiles(
+                searchDir, /*recursive=*/true, wantedLowerNames, wantedLowerStems,
+                matchTranscodedExtensions, 200000,
+                [this, gen](int seen, int approx) {
+                    if (m_relinkScanCancel.loadRelaxed() != 0 || m_relinkScanGen.loadRelaxed() != gen)
+                        return false;
+                    if (seen > 0 && (seen % 500) == 0) {
+                        QMetaObject::invokeMethod(
+                            this,
+                            [this, gen, seen, approx]() {
+                                if (m_relinkScanGen.loadRelaxed() != gen)
+                                    return;
+                                m_relinkScanFiles = seen;
+                                m_relinkScanMatched = approx;
+                                emit relinkScanProgressChanged();
+                            },
+                            Qt::QueuedConnection);
                     }
-                }
-                if (seen >= 200000) {
-                    truncated = true;
-                    break;
-                }
-                if (seen % 500 == 0) {
-                    const int approx = int(approxMatchedAssets.size());
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, gen, seen, approx]() {
-                            if (m_relinkScanGen.loadRelaxed() != gen)
-                                return;
-                            m_relinkScanFiles = seen;
-                            m_relinkScanMatched = approx;
-                            emit relinkScanProgressChanged();
-                        },
-                        Qt::QueuedConnection);
-                }
-            }
+                    return true;
+                });
         }
+        const int seen = indexed.seen;
+        const bool truncated = indexed.truncated;
+        const bool cancelled = indexed.cancelled;
 
         drift::RelinkReport report;
         report.dry_run = true;
         report.truncated = truncated;
         if (!cancelled) {
             const SearchResolveResult res = resolveSearchMatches(
-                missingEntries, ownerByKey, {}, foundByLowerName, foundByLowerStem, truncated,
+                missingEntries, ownerByKey, {}, indexed.foundByLowerName, indexed.foundByLowerStem, truncated,
                 SearchMatchOptions{matchTranscodedExtensions, ignoreSize, 15});
             QStringList keys = res.remap.keys();
             keys.sort();
@@ -2555,25 +2578,13 @@ QVariantMap MediaBinController::probeRelinkCandidatesForFile(const QString &oldP
         return out;
 
     const QString dirPath = pickedInfo.absolutePath();
-    QHash<QString, QStringList> foundByLowerName;
-    QHash<QString, QStringList> foundByLowerStem;
-    QDirIterator it(dirPath, QDir::Files | QDir::NoDotAndDotDot);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        const QString fname = it.fileName();
-        const QString lname = fname.toLower();
-        if (wantedLowerNames.contains(lname))
-            foundByLowerName[lname].append(path);
-        if (matchTranscodedExtensions) {
-            const QString lstem = crossPlatformStemLower(fname);
-            if (wantedLowerStems.contains(lstem) && isSupportedMediaExtension(fileExtensionLower(fname)))
-                foundByLowerStem[lstem].append(path);
-        }
-    }
+    const DirectoryIndexResult indexed = indexDirectoryFiles(
+        dirPath, /*recursive=*/false, wantedLowerNames, wantedLowerStems,
+        matchTranscodedExtensions, /*maxFiles=*/0);
 
     const QSet<QString> preClaimed = {pathKey(picked)};
     const SearchResolveResult res = resolveSearchMatches(
-        remainingMissing, ownerByKey, preClaimed, foundByLowerName, foundByLowerStem, false,
+        remainingMissing, ownerByKey, preClaimed, indexed.foundByLowerName, indexed.foundByLowerStem, false,
         SearchMatchOptions{matchTranscodedExtensions, ignoreSize, 10});
     for (auto mit = res.remap.cbegin(); mit != res.remap.cend(); ++mit)
         out.insert(mit.key(), mit.value());
@@ -2586,6 +2597,24 @@ drift::RelinkReport MediaBinController::applyRelinkMap(const QVariantMap &remapV
     QHash<QString, QString> remap;
     QSet<QString> usedTargets;
 
+    const drift::Project &project = m_app->m_project;
+    QHash<QString, const drift::MediaAsset *> assetByPath;
+    for (const drift::MediaAsset &asset : project.assets())
+        assetByPath.insert(pathKey(asset.path), &asset);
+
+    const auto recordSkipped = [&](const QString &oldPath, const QString &tried, const QString &reason) {
+        drift::RelinkRow row;
+        row.path = oldPath;
+        row.tried = tried;
+        row.reason = reason;
+        if (const drift::MediaAsset *asset = assetByPath.value(pathKey(oldPath)))
+            row.asset = asset->id;
+        if (report.still_missing.size() < 200)
+            report.still_missing.append(row);
+    };
+
+    // Explicit manual remap intentionally skips byte-size matching so users can relink to
+    // transcoded or re-encoded replacements, while still enforcing existence and ownership.
     for (auto it = remapVariant.cbegin(); it != remapVariant.cend(); ++it) {
         const QString oldPath = it.key();
         const QString rawNew = it.value().toString().trimmed();
@@ -2595,11 +2624,23 @@ drift::RelinkReport MediaBinController::applyRelinkMap(const QVariantMap &remapV
         if (target.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
             target = QUrl(target).toLocalFile();
         target = QDir::cleanPath(normalizedSeparators(target));
-        if (!QFileInfo(fileOf(target)).isFile())
+        if (!QFileInfo(fileOf(target)).isFile()) {
+            recordSkipped(oldPath, target, QStringLiteral("no file there"));
             continue;
+        }
         const QString targetKey = pathKey(target);
-        if (usedTargets.contains(targetKey))
+        const drift::MediaAsset *asset = assetByPath.value(pathKey(oldPath));
+        const drift::MediaAsset *owner = asset ? assetByPath.value(targetKey) : nullptr;
+        if (owner && owner != asset) {
+            recordSkipped(oldPath, target,
+                          QStringLiteral("another asset (%1) already uses %2").arg(owner->name, target));
             continue;
+        }
+        if (usedTargets.contains(targetKey)) {
+            recordSkipped(oldPath, target,
+                          QStringLiteral("another missing file was relinked to %1").arg(target));
+            continue;
+        }
         usedTargets.insert(targetKey);
         remap.insert(oldPath, target);
     }
@@ -2624,8 +2665,43 @@ drift::RelinkReport MediaBinController::applyRelinkMap(const QVariantMap &remapV
     for (const QString &k : std::as_const(keys))
         report.relinked.append(drift::RelinkPair{k, remap.value(k)});
     report.n = int(remap.size());
-    report.still_missing_n = missingMedia().n;
+    report.still_missing_n = qMax(missingMedia().n, int(report.still_missing.size()));
     return report;
+}
+
+void MediaBinController::loadMissingForRelink()
+{
+    const drift::MissingMediaReport missing = missingMedia();
+    QList<RelinkMediaModel::Row> rows;
+    if (missing.ok) {
+        rows.reserve(missing.missing.size());
+        for (const drift::MissingAsset &m : missing.missing)
+            rows.append(RelinkMediaModel::Row{m.asset, m.name, m.path, m.clips, {}, {}, {}});
+    }
+    m_relinkModel.setRows(std::move(rows));
+}
+
+void MediaBinController::setRelinkRowTarget(const QString &oldPath, const QString &newPath)
+{
+    m_relinkModel.setRowTarget(oldPath, newPath);
+}
+
+void MediaBinController::applyRelinkReportToModel(const drift::RelinkReport &report)
+{
+    m_relinkModel.applyReport(report);
+}
+
+void MediaBinController::applyRelinkMapToModel(const QVariantMap &map)
+{
+    m_relinkModel.applyMapUpdates(map);
+}
+
+drift::RelinkReport MediaBinController::applySelectedRelinks()
+{
+    const drift::RelinkReport reply = applyRelinkMap(m_relinkModel.selectedRemap());
+    if (reply.ok && reply.still_missing_n > 0)
+        loadMissingForRelink();
+    return reply;
 }
 
 #include "moc_MediaBinController.cpp"
