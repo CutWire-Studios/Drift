@@ -146,6 +146,10 @@ std::optional<FadeCurve> mapVegasFadeCurve(qint32 code, bool isFadeOut)
     }
 }
 
+// Maps VEGAS Pro's ScriptPortal.Vegas.CompositeMode enum stored at +0x60 in the video-track-props
+// chunk: 0=SourceAlpha, 1=Custom, 2=Add, 3=Screen, 4=Subtract, 5=Multiply, 6=Overlay, 7=HardLight,
+// 8=SourceAlpha3D, 9=Dodge, 10=Burn, 11=Darken, 12=Lighten, 13=Difference, 14=DifferenceSquared.
+// Modes 0, 1, 2, 3, 6 and 8 were also verified directly in real .veg exports.
 void parseVideoTrackPropsChunk(const uint8_t *payload, qsizetype payloadSize, BlendMode *outMode,
                                double *outLevel, const QString &trackName,
                                drift::interchange::InterchangeReport *report)
@@ -801,7 +805,7 @@ QList<Effect> extractVideoEffects(const uint8_t *payload, qsizetype payloadSize)
         fx.parameters[QStringLiteral("threshold")] = qBound(0.0, threshold, 1.0);
         effects.append(fx);
 
-        sbPos += 44;
+        sbPos += 44; // 22 UTF-16LE chars ("starburstvelvetmatter}")
     }
 
     return effects;
@@ -812,7 +816,7 @@ bool containsUtf16Insensitive(const uint8_t *data, qsizetype size, const char *a
     const qsizetype len = static_cast<qsizetype>(std::strlen(ascii));
     if (!data || len <= 0 || size < len * 2)
         return false;
-    for (qsizetype i = 0; i + len * 2 <= size; ++i) {
+    for (qsizetype i = 0; i + len * 2 <= size; i += 2) {
         bool match = true;
         for (qsizetype j = 0; j < len; ++j) {
             const uint8_t lo = data[i + j * 2];
@@ -882,6 +886,7 @@ bool extractCreditRoll(const uint8_t *payload, qsizetype payloadSize, QString *o
         setSolidFill(*outStyle, Qt::white);
         outStyle->pixelSize = 48;
         outStyle->align = TextAlign::Center;
+        // VEGAS Credit Roll defaults to scrolling roll-up unless explicitly tagged "Timed" (card sequence).
         if (containsUtf16Insensitive(payload, payloadSize, "Scrolling")
             || !containsUtf16Insensitive(payload, payloadSize, "Timed")) {
             outStyle->scroll = TextScroll::RollUp;

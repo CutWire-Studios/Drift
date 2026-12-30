@@ -204,6 +204,15 @@ void TestInterchangeVegas::readsFixtureVegasProject()
             QVERIFY(!clip.id.isEmpty());
             QVERIFY(clip.timelineDuration > 0);
             QVERIFY(clip.srcOut >= clip.srcIn);
+            QVERIFY(clip.opacity.isEmpty());
+            QVERIFY(clip.volume.isEmpty());
+            QCOMPARE(clip.blendMode, drift::BlendMode::Normal);
+            // In sample.veg, video events use VEGAS's Smooth default (code 4) and audio events use
+            // EqualPower (in=2, out=-2).
+            const drift::FadeCurve expectedCurve =
+                track.type == drift::TrackType::Audio ? drift::FadeCurve::EqualPower : drift::FadeCurve::Smooth;
+            QCOMPARE(clip.fadeInCurve, expectedCurve);
+            QCOMPARE(clip.fadeOutCurve, expectedCurve);
         }
     }
 
@@ -452,33 +461,56 @@ void TestInterchangeVegas::parsesVideoTrackBlendModeAndOpacity()
     static const uint8_t kChunkVideoTrackProps[16] = {
         0x29, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
     };
-    QByteArray vprops(184, 0);
-    const quint32 mode = 6; // Overlay
-    const float level = 0.5f;
-    std::memcpy(vprops.data() + 0x60, &mode, 4);
-    std::memcpy(vprops.data() + 0x68, &level, 4);
+    const auto makeTrackProject = [&](quint32 mode, float level) {
+        QByteArray vprops(184, 0);
+        std::memcpy(vprops.data() + 0x60, &mode, 4);
+        std::memcpy(vprops.data() + 0x68, &level, 4);
 
-    // Track header marking trackTypeCode = 2 (Video)
-    QByteArray trackHdr(64, 0);
-    const quint32 trackTypeVideo = 2;
-    std::memcpy(trackHdr.data() + 32, &trackTypeVideo, 4);
+        // Track header marking trackTypeCode = 2 (Video)
+        QByteArray trackHdr(64, 0);
+        const quint32 trackTypeVideo = 2;
+        std::memcpy(trackHdr.data() + 32, &trackTypeVideo, 4);
 
-    const QByteArray trackBody = makeChunk(kChunkSettings, trackHdr)
-                                 + makeList(kTypeEventContainer, makeEvent(0, 10000000))
-                                 + makeList(kListVideoTrackProps, makeChunk(kChunkVideoTrackProps, vprops));
-    QByteArray body = makeChunk(kChunkSettings, QByteArray(48, 0));
-    body.append(makeList(kTypeTimeline, makeList(kTypeTrack, trackBody)));
-    QByteArray data;
-    writeGuid(data, kW64Riff);
-    writeU64(data, 40 + body.size());
-    writeGuid(data, kW64Wave);
-    data.append(body);
+        const QByteArray trackBody = makeChunk(kChunkSettings, trackHdr)
+                                     + makeList(kTypeEventContainer, makeEvent(0, 10000000))
+                                     + makeList(kListVideoTrackProps, makeChunk(kChunkVideoTrackProps, vprops));
+        QByteArray body = makeChunk(kChunkSettings, QByteArray(48, 0));
+        body.append(makeList(kTypeTimeline, makeList(kTypeTrack, trackBody)));
+        QByteArray data;
+        writeGuid(data, kW64Riff);
+        writeU64(data, 40 + body.size());
+        writeGuid(data, kW64Wave);
+        data.append(body);
+        return data;
+    };
 
-    const auto proj = drift::vegas::readProjectData(data);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
-    const auto &clip = proj->tracks().at(0).clips.at(0);
-    QCOMPARE(clip.blendMode, drift::BlendMode::Overlay);
-    QVERIFY(qAbs(clip.opacity.evaluateAt(0) - 0.5) < 0.001);
+    {
+        const auto proj = drift::vegas::readProjectData(makeTrackProject(6 /* Overlay */, 0.5f));
+        QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+        const auto &clip = proj->tracks().at(0).clips.at(0);
+        QCOMPARE(clip.blendMode, drift::BlendMode::Overlay);
+        QVERIFY(qAbs(clip.opacity.evaluateAt(0) - 0.5) < 0.001);
+    }
+    {
+        const auto proj = drift::vegas::readProjectData(makeTrackProject(3 /* Screen */, 1.0f));
+        QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+        const auto &clip = proj->tracks().at(0).clips.at(0);
+        QCOMPARE(clip.blendMode, drift::BlendMode::Screen);
+        QVERIFY(clip.opacity.isEmpty());
+    }
+    {
+        drift::interchange::InterchangeReport report;
+        const auto proj = drift::vegas::readProjectData(makeTrackProject(1 /* Custom */, 1.0f), QString(), &report);
+        QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+        const auto &clip = proj->tracks().at(0).clips.at(0);
+        QCOMPARE(clip.blendMode, drift::BlendMode::Normal);
+        const bool foundCompositeDegraded = std::any_of(
+            report.issues.cbegin(), report.issues.cend(), [](const drift::interchange::InterchangeIssue &issue) {
+                return issue.severity == drift::interchange::InterchangeIssue::Severity::Degraded
+                       && issue.category == QLatin1String("composite");
+            });
+        QVERIFY(foundCompositeDegraded);
+    }
 }
 
 void TestInterchangeVegas::parsesCreditRollWithRollUpScroll()
