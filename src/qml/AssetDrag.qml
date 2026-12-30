@@ -21,6 +21,7 @@ QtObject {
         "effectStack": "application/x-drift-effect-stack",
         "transition": "application/x-drift-transition",
         "shape": "application/x-drift-shape",
+        "generator": "application/x-drift-generator",
         "mask": "application/x-drift-mask",
         "sticker": "application/x-drift-sticker",
         "emoji": "application/x-drift-emoji",
@@ -52,7 +53,7 @@ QtObject {
 
     // Keys of the kinds that create a clip rather than act on one.
     function placeableKeys() {
-        return ["shape", "sticker", "emoji", "textStyle", "adjustment"].map(k => mimeKeys[k])
+        return ["shape", "generator", "sticker", "emoji", "textStyle", "adjustment"].map(k => mimeKeys[k])
     }
 
     function kindFromKeys(keys) {

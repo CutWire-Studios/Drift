@@ -103,6 +103,14 @@ QList<GeneratorKind> buildKinds()
     solid.parameters = {color(QStringLiteral("color"), GTR("Colour"), QStringLiteral("#3b82f6"), true)};
     kinds.append(solid);
 
+    GeneratorKind transparent;
+    transparent.id = QStringLiteral("gen.transparent");
+    transparent.label = GTR("Transparent");
+    transparent.category = QStringLiteral("background");
+    transparent.description = GTR("A fully transparent frame that can host effects.");
+    transparent.defaultDurationSec = 5.0;
+    kinds.append(transparent);
+
     GeneratorKind gradient;
     gradient.id = QStringLiteral("gen.gradient");
     gradient.label = GTR("Gradient");

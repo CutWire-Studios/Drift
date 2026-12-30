@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Drift
 
-// One generator or particle preset in the Generators tab. Click adds it at the playhead.
+// One generator or particle preset in the Generators tab. Click adds it at the playhead; drag
+// places it on the timeline or preview.
 Column {
     id: root
     required property var modelData
@@ -18,7 +19,11 @@ Column {
 
     width: cardSize
     spacing: Theme.spacingSm
-    scale: tap.pressed ? 0.97 : 1.0
+    opacity: generatorDrag.active ? Theme.c.shapePresetCard.dragOpacity : 1
+    scale: generatorDrag.active ? 1.04 : (generatorDrag.pressed ? 0.97 : 1.0)
+    Behavior on opacity {
+        NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+    }
     Behavior on scale {
         NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
     }
@@ -35,9 +40,9 @@ Column {
         width: cardSize
         height: cardSize
         radius: Theme.c.shapePresetCard.radius
-        color: tap.containsMouse ? Theme.c.shapePresetCard.backgroundHover : Theme.c.shapePresetCard.background
+        color: generatorDrag.hovered ? Theme.c.shapePresetCard.backgroundHover : Theme.c.shapePresetCard.background
         border.width: Theme.c.shapePresetCard.borderWidth
-        border.color: tap.containsMouse ? Theme.c.shapePresetCard.borderHover : "transparent"
+        border.color: generatorDrag.hovered ? Theme.c.shapePresetCard.borderHover : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
@@ -50,17 +55,19 @@ Column {
             iconColor: Theme.c.shapePresetCard.foregroundMuted
         }
 
-        MouseArea {
-            id: tap
+        AssetDragSource {
+            id: generatorDrag
             anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.addGenerator()
+            kind: "generator"
+            payload: root.modelData.id
+            label: root.modelData.label
+            glyph: root.glyphs[root.modelData.category] || Theme.icons.sparkles
+            onTapped: root.addGenerator()
         }
 
         ThemedToolTip {
-            text: qsTr("%1 — click to add at the playhead").arg(root.modelData.label)
-            visible: tap.containsMouse
+            text: qsTr("%1 — click to add, or drag to the timeline or preview").arg(root.modelData.label)
+            visible: generatorDrag.hovered && !generatorDrag.active
         }
 
         AssetQuickAddButton {
@@ -68,9 +75,9 @@ Column {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 4
-            revealed: tap.containsMouse
+            revealed: generatorDrag.hovered
             tooltip: qsTr("Add at playhead")
-            onClicked: root.addGenerator()
+            onClicked: generatorDrag.tapped(1)
         }
     }
 

@@ -2185,9 +2185,12 @@ drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const Q
 
     // Overlays land on top, centred where they were dropped: the add and the placement are one
     // edit, so a single undo removes the clip rather than first moving it back to the default.
+    // A generator fills the frame, so it keeps its canvas-centred layout.
     m_app.mcp()->beginBatch();
     if (kind == QLatin1String("shape"))
         m_app.addShapeClipAt(payload, -1, at);
+    else if (kind == QLatin1String("generator"))
+        m_app.addGeneratorClip(payload, -1, at);
     else if (kind == QLatin1String("sticker"))
         m_app.addStickerClip(payload, at, -1);
     else if (kind == QLatin1String("emoji"))
@@ -2196,7 +2199,8 @@ drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const Q
         m_app.addTextClip(QString(), at, payload, -1);
     else if (kind == QLatin1String("adjustment"))
         m_app.addAdjustmentClipAt(-1, at);
-    if (kind != QLatin1String("adjustment") && m_app.m_selectedTrack >= 0
+    if (kind != QLatin1String("adjustment") && kind != QLatin1String("generator")
+        && m_app.m_selectedTrack >= 0
         && m_app.m_selectedTrack < m_app.m_project.tracks().size()
         && m_app.m_selectedClip >= 0 && m_app.m_selectedClip < m_app.m_project.tracks().at(m_app.m_selectedTrack).clips.size()) {
         drift::Clip &added = m_app.m_project.tracks()[m_app.m_selectedTrack].clips[m_app.m_selectedClip];

@@ -12,7 +12,7 @@ QtObject {
     required property var panel
 
     readonly property var placeableClipType: ({
-        "shape": "shape", "sticker": "image", "emoji": "image",
+        "shape": "shape", "generator": "generator", "sticker": "image", "emoji": "image",
         "textStyle": "text", "adjustment": "adjustment"
     })
 
