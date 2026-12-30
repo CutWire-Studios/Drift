@@ -821,12 +821,17 @@ void CoreTest::fcpxmlAndOtioExportGainOpacitySpeedAndTitles()
     video.scaleX.setKeyframe(0, 1.25);
     video.scaleY.setKeyframe(0, 1.25);
     video.rotation.setKeyframe(0, 15.0);
+    video.positionX.setKeyframe(0, 1060.0);
+    video.positionY.setKeyframe(0, 640.0);
 
     drift::Clip title;
     title.id = QStringLiteral("t1");
     title.name = QStringLiteral("Opening Title");
     title.type = drift::ClipType::Text;
     title.textContent = QStringLiteral("Hello World");
+    title.textStyle.fontFamily = QStringLiteral("Roboto");
+    title.textStyle.pixelSize = 72;
+    title.opacity.setKeyframe(0, 0.75);
     title.timelineStart = drift::secondsToUs(2.0);
     title.timelineDuration = drift::secondsToUs(3.0);
 
@@ -851,8 +856,16 @@ void CoreTest::fcpxmlAndOtioExportGainOpacitySpeedAndTitles()
     QVERIFY(fcpxml.contains("Hello World"));
     QVERIFY(fcpxml.contains("<timeMap>"));
     QVERIFY(fcpxml.contains("<adjust-transform "));
+    // Drift y-down 640 on a 1080 canvas (halfH=540) maps to FCPXML y-up -100.
+    QVERIFY(fcpxml.contains("position=\"100.00 -100.00\""));
     QVERIFY(fcpxml.contains("<adjust-blend amount=\"0.5000\""));
     QVERIFY(fcpxml.contains("<adjust-volume amount=\"-6.02dB\""));
+    // In <title>, adjust-* elements must precede <text> per the FCPXML DTD.
+    const qsizetype titlePos = fcpxml.indexOf("<title ");
+    QVERIFY(titlePos >= 0);
+    const qsizetype titleBlendPos = fcpxml.indexOf("<adjust-blend amount=\"0.7500\"", titlePos);
+    const qsizetype titleTextPos = fcpxml.indexOf("<text>", titlePos);
+    QVERIFY(titleBlendPos > titlePos && titleTextPos > titleBlendPos);
     QXmlStreamReader xr(fcpxml);
     while (!xr.atEnd())
         xr.readNext();
@@ -880,10 +893,30 @@ void CoreTest::fcpxmlAndOtioExportGainOpacitySpeedAndTitles()
     QCOMPARE(c1Ref.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("text")).toString(),
              QStringLiteral("Hello World"));
 
-    const auto parsedOtio = drift::otio::readProjectData(otio, QString());
+    drift::interchange::InterchangeReport otioReport;
+    const auto parsedOtio = drift::otio::readProjectData(otio, QString(), &otioReport);
     QVERIFY2(parsedOtio.has_value(), parsedOtio ? "" : qPrintable(parsedOtio.error()));
-    QCOMPARE(parsedOtio->tracks().at(0).clips.at(0).speed, 2.0);
-    QCOMPARE(parsedOtio->tracks().at(0).clips.at(0).reverse, true);
+    for (const auto &issue : otioReport.issues) {
+        QVERIFY2(issue.category != QLatin1String("generator"), qPrintable(issue.message));
+    }
+    const auto &otioClips = parsedOtio->tracks().at(0).clips;
+    QCOMPARE(otioClips.size(), 2);
+    const drift::Clip &rtVideo = otioClips.at(0);
+    QCOMPARE(rtVideo.speed, 2.0);
+    QCOMPARE(rtVideo.reverse, true);
+    QCOMPARE(rtVideo.opacity.evaluateAt(0), 0.5);
+    QCOMPARE(rtVideo.volume.evaluateAt(0), 0.5);
+    QCOMPARE(rtVideo.scaleX.evaluateAt(0), 1.25);
+    QCOMPARE(rtVideo.scaleY.evaluateAt(0), 1.25);
+    QCOMPARE(rtVideo.rotation.evaluateAt(0), 15.0);
+    QCOMPARE(rtVideo.positionX.evaluateAt(0), 1060.0);
+    QCOMPARE(rtVideo.positionY.evaluateAt(0), 640.0);
+    const drift::Clip &rtTitle = otioClips.at(1);
+    QCOMPARE(rtTitle.type, drift::ClipType::Text);
+    QCOMPARE(rtTitle.textContent, QStringLiteral("Hello World"));
+    QCOMPARE(rtTitle.textStyle.fontFamily, QStringLiteral("Roboto"));
+    QCOMPARE(rtTitle.textStyle.pixelSize, 72);
+    QCOMPARE(rtTitle.opacity.evaluateAt(0), 0.75);
 }
 
 void CoreTest::chapterSpansSortingClampingDedupAndFallback()

@@ -318,13 +318,20 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                 durUs = 5000000LL; // default 5.0s
 
             const QString targetUrl = mRef.value(QStringLiteral("target_url")).toString();
-            // Missing/generator references (solid colours, offline media) have nothing to point at.
-            if (targetUrl.isEmpty()) {
-                const QString refSchema = mRef.value(QStringLiteral("OTIO_SCHEMA")).toString();
-                const bool generator = refSchema.startsWith(QLatin1String("GeneratorReference"));
-                note(Severity::Dropped, generator ? "generator" : "media",
-                     generator ? tr("Generated media (such as solid colours) is left as a gap.")
-                               : tr("The clip has no media file and is left as a gap."),
+            const QString refSchema = mRef.value(QStringLiteral("OTIO_SCHEMA")).toString();
+            const bool isGenerator = refSchema.startsWith(QLatin1String("GeneratorReference"));
+            const QJsonObject genParams = mRef.value(QStringLiteral("parameters")).toObject();
+            const QString genKind = mRef.value(QStringLiteral("generator_kind")).toString();
+            const bool isTextGenerator =
+                targetUrl.isEmpty() && isGenerator
+                && (genKind.compare(QLatin1String("Title"), Qt::CaseInsensitive) == 0
+                    || genKind.compare(QLatin1String("Text"), Qt::CaseInsensitive) == 0
+                    || genParams.contains(QStringLiteral("text")));
+            // Missing/non-text generator references (solid colours, offline media) have nothing to point at.
+            if (targetUrl.isEmpty() && !isTextGenerator) {
+                note(Severity::Dropped, isGenerator ? "generator" : "media",
+                     isGenerator ? tr("Generated media (such as solid colours) is left as a gap.")
+                                 : tr("The clip has no media file and is left as a gap."),
                      cObj.value(QStringLiteral("name")).toString(), currentTimelineUs);
                 currentTimelineUs += durUs;
                 continue;
@@ -345,36 +352,67 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
             }
 
             const QString clipName = cObj.value(QStringLiteral("name")).toString();
-            const QString resolvedPath = resolveMediaPath(targetUrl, sourceDir);
-            const QString ext = QFileInfo(resolvedPath).suffix().toLower();
-            const bool imageFile = imageExtensions().contains(ext);
-            const bool audioFile = audioExtensions().contains(ext);
-
             // OTIO durations are in track time; a time warp only changes how much source plays.
             Clip clip;
             clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            clip.name = clipName.isEmpty() ? QFileInfo(resolvedPath).fileName() : clipName;
             clip.timelineStart = currentTimelineUs;
             clip.timelineDuration = durUs;
             clip.srcIn = srcInUs;
             clip.srcOut = srcInUs + static_cast<TimeUs>(llround(static_cast<double>(durUs) * qAbs(speed)));
             clip.speed = qAbs(speed);
             clip.reverse = speed < 0.0;
-            clip.type = (isAudio || audioFile) ? ClipType::Audio : (imageFile ? ClipType::Image : ClipType::Video);
-            clip.path = resolvedPath;
 
-            QString assetId = mediaUrlToAssetId.value(resolvedPath);
-            if (assetId.isEmpty()) {
-                MediaAsset asset;
-                asset.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-                asset.name = QFileInfo(resolvedPath).fileName();
-                asset.path = resolvedPath;
-                // By file, not by track: a video file's sound sits on an audio track.
-                asset.kind = audioFile ? MediaKind::Audio : (imageFile ? MediaKind::Image : MediaKind::Video);
-                assetId = project.addAsset(asset);
-                mediaUrlToAssetId.insert(resolvedPath, assetId);
+            if (isTextGenerator) {
+                clip.type = ClipType::Text;
+                clip.name = clipName.isEmpty() ? QStringLiteral("Title") : clipName;
+                clip.textContent = genParams.value(QStringLiteral("text")).toString();
+                const QString fontFamily = genParams.value(QStringLiteral("fontFamily")).toString();
+                if (!fontFamily.isEmpty())
+                    clip.textStyle.fontFamily = fontFamily;
+                const int pixelSize = genParams.value(QStringLiteral("pixelSize")).toInt();
+                if (pixelSize > 0)
+                    clip.textStyle.pixelSize = pixelSize;
+            } else {
+                const QString resolvedPath = resolveMediaPath(targetUrl, sourceDir);
+                const QString ext = QFileInfo(resolvedPath).suffix().toLower();
+                const bool imageFile = imageExtensions().contains(ext);
+                const bool audioFile = audioExtensions().contains(ext);
+                clip.name = clipName.isEmpty() ? QFileInfo(resolvedPath).fileName() : clipName;
+                clip.type = (isAudio || audioFile) ? ClipType::Audio : (imageFile ? ClipType::Image : ClipType::Video);
+                clip.path = resolvedPath;
+
+                QString assetId = mediaUrlToAssetId.value(resolvedPath);
+                if (assetId.isEmpty()) {
+                    MediaAsset asset;
+                    asset.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    asset.name = QFileInfo(resolvedPath).fileName();
+                    asset.path = resolvedPath;
+                    // By file, not by track: a video file's sound sits on an audio track.
+                    asset.kind = audioFile ? MediaKind::Audio : (imageFile ? MediaKind::Image : MediaKind::Video);
+                    assetId = project.addAsset(asset);
+                    mediaUrlToAssetId.insert(resolvedPath, assetId);
+                }
+                clip.assetId = assetId;
             }
-            clip.assetId = assetId;
+
+            const QJsonObject driftMeta =
+                cObj.value(QStringLiteral("metadata")).toObject().value(QStringLiteral("drift")).toObject();
+            if (!driftMeta.isEmpty()) {
+                if (driftMeta.contains(QStringLiteral("gain")))
+                    clip.volume.setKeyframe(0, driftMeta.value(QStringLiteral("gain")).toDouble());
+                if (driftMeta.contains(QStringLiteral("opacity")))
+                    clip.opacity.setKeyframe(0, driftMeta.value(QStringLiteral("opacity")).toDouble());
+                if (driftMeta.contains(QStringLiteral("scaleX")))
+                    clip.scaleX.setKeyframe(0, driftMeta.value(QStringLiteral("scaleX")).toDouble());
+                if (driftMeta.contains(QStringLiteral("scaleY")))
+                    clip.scaleY.setKeyframe(0, driftMeta.value(QStringLiteral("scaleY")).toDouble());
+                if (driftMeta.contains(QStringLiteral("rotation")))
+                    clip.rotation.setKeyframe(0, driftMeta.value(QStringLiteral("rotation")).toDouble());
+                if (driftMeta.contains(QStringLiteral("positionX")))
+                    clip.positionX.setKeyframe(0, driftMeta.value(QStringLiteral("positionX")).toDouble());
+                if (driftMeta.contains(QStringLiteral("positionY")))
+                    clip.positionY.setKeyframe(0, driftMeta.value(QStringLiteral("positionY")).toDouble());
+            }
 
             track.clips.append(clip);
             currentTimelineUs += durUs;

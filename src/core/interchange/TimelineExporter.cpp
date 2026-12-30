@@ -454,7 +454,8 @@ QByteArray exportToFcpxml(const Project &project)
                 const double halfW = project.width() > 0 ? project.width() * 0.5 : 0.0;
                 const double halfH = project.height() > 0 ? project.height() * 0.5 : 0.0;
                 const double px = clip.positionX.isEmpty() ? 0.0 : (clip.positionX.evaluateAt(0) - halfW);
-                const double py = clip.positionY.isEmpty() ? 0.0 : (clip.positionY.evaluateAt(0) - halfH);
+                // Drift positionY is y-down from top-left; FCPXML adjust-transform is y-up from center.
+                const double py = clip.positionY.isEmpty() ? 0.0 : (halfH - clip.positionY.evaluateAt(0));
                 xml.writeAttribute(QStringLiteral("position"),
                                    QStringLiteral("%1 %2").arg(px, 0, 'f', 2).arg(py, 0, 'f', 2));
             }
@@ -473,7 +474,7 @@ QByteArray exportToFcpxml(const Project &project)
             xml.writeEndElement();
         }
     };
-    auto writeTitleElement = [&](const Clip &clip, TimeUs offset, TimeUs duration, int lane) {
+    auto writeTitleElement = [&](const Clip &clip, TimeUs offset, TimeUs duration, int lane, bool closeElement = true) {
         const QString styleId = QStringLiteral("ts%1").arg(nextStyleIdx++);
         xml.writeStartElement(QStringLiteral("title"));
         xml.writeAttribute(QStringLiteral("ref"), QStringLiteral("r_title"));
@@ -484,6 +485,8 @@ QByteArray exportToFcpxml(const Project &project)
         xml.writeAttribute(QStringLiteral("start"), QStringLiteral("0/1s"));
         xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(duration, fps));
         xml.writeAttribute(QStringLiteral("enabled"), clip.enabled ? QStringLiteral("1") : QStringLiteral("0"));
+        // Per the FCPXML DTD, timing/intrinsic adjust-* elements precede <text> and <text-style-def>.
+        writeClipAdjustments(clip, 0, duration);
         xml.writeStartElement(QStringLiteral("text"));
         xml.writeStartElement(QStringLiteral("text-style"));
         xml.writeAttribute(QStringLiteral("ref"), styleId);
@@ -498,8 +501,8 @@ QByteArray exportToFcpxml(const Project &project)
         xml.writeAttribute(QStringLiteral("fontSize"), QString::number(qMax(1, clip.textStyle.pixelSize)));
         xml.writeEndElement(); // text-style
         xml.writeEndElement(); // text-style-def
-        writeClipAdjustments(clip, 0, duration);
-        xml.writeEndElement(); // title
+        if (closeElement)
+            xml.writeEndElement(); // title
     };
     auto writeAssetClip = [&](const Clip &clip, TimeUs offset, TimeUs start, int lane) {
         if (clip.type == ClipType::Text) {
@@ -523,33 +526,7 @@ QByteArray exportToFcpxml(const Project &project)
         const SpineItem &item = spine.at(i);
         const bool isTitleSpine = item.clip && item.clip->type == ClipType::Text;
         if (isTitleSpine) {
-            const QString styleId = QStringLiteral("ts%1").arg(nextStyleIdx++);
-            xml.writeStartElement(QStringLiteral("title"));
-            xml.writeAttribute(QStringLiteral("ref"), QStringLiteral("r_title"));
-            xml.writeAttribute(QStringLiteral("name"),
-                               item.clip->name.isEmpty() ? QStringLiteral("Title") : item.clip->name);
-            xml.writeAttribute(QStringLiteral("enabled"),
-                               item.clip->enabled ? QStringLiteral("1") : QStringLiteral("0"));
-            xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(item.start, fps));
-            xml.writeAttribute(QStringLiteral("start"), QStringLiteral("0/1s"));
-            xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(item.duration, fps));
-            xml.writeStartElement(QStringLiteral("text"));
-            xml.writeStartElement(QStringLiteral("text-style"));
-            xml.writeAttribute(QStringLiteral("ref"), styleId);
-            xml.writeCharacters(item.clip->textContent);
-            xml.writeEndElement(); // text-style
-            xml.writeEndElement(); // text
-            xml.writeStartElement(QStringLiteral("text-style-def"));
-            xml.writeAttribute(QStringLiteral("id"), styleId);
-            xml.writeStartElement(QStringLiteral("text-style"));
-            xml.writeAttribute(QStringLiteral("font"),
-                               item.clip->textStyle.fontFamily.isEmpty() ? QStringLiteral("Inter")
-                                                                         : item.clip->textStyle.fontFamily);
-            xml.writeAttribute(QStringLiteral("fontSize"),
-                               QString::number(qMax(1, item.clip->textStyle.pixelSize)));
-            xml.writeEndElement(); // text-style
-            xml.writeEndElement(); // text-style-def
-            writeClipAdjustments(*item.clip, 0, item.duration);
+            writeTitleElement(*item.clip, item.start, item.duration, 0, /*closeElement=*/false);
         } else if (item.clip) {
             xml.writeStartElement(QStringLiteral("asset-clip"));
             xml.writeAttribute(QStringLiteral("ref"), pathToResId.value(item.clip->path));
