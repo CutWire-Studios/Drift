@@ -16202,6 +16202,10 @@
         <translation>تُكتب العلامات والمناطق فقط؛ لا تُصدّر المقاطع.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>ملحق VEGAS هذا غير مدعوم وتم استبعاده.</translation>
     </message>

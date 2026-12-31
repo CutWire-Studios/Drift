@@ -15872,6 +15872,10 @@
         <translation>僅會寫入標記與區域；不會導出片段。</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>不支援此 VEGAS 外掛程式，已將其略過。</translation>
     </message>

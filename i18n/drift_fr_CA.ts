@@ -15939,6 +15939,10 @@
         <translation>Seuls les marqueurs et les régions sont écrits ; les clips ne sont pas exportés.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>Ce module d’extension VEGAS n’est pas pris en charge et a été ignoré.</translation>
     </message>
