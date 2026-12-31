@@ -452,6 +452,7 @@ endif()
 if(NOT EMSCRIPTEN)
     find_package(ZLIB REQUIRED)
 endif()
+include(DriftMysofa)
 
 # SoundTouch does the pitch shifting behind the voice effects. juce_dsp has no pitch shifter, and a
 # hand-rolled granular one cancels the signal outright wherever the tap spacing lands on an odd
@@ -610,6 +611,10 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/effects/BlendMode.h
     src/core/project/clip/Clip.h
     src/core/project/clip/Clip.cpp
+    src/core/spatial/SpatialMath.h
+    src/core/spatial/SpatialMath.cpp
+    src/core/spatial/ClipSpatial.h
+    src/core/spatial/ClipSpatial.cpp
     src/core/project/clip/Stabilize.h
     src/core/project/clip/Stabilize.cpp
     src/core/base/Bezier.h
@@ -847,13 +852,49 @@ add_library(driftaudiodsp ${DRIFT_LIB_TYPE}
     src/engine/audio/dsp/AudioEffectRack.cpp
     src/engine/audio/dsp/ClipAudioRetimer.h
     src/engine/audio/dsp/ClipAudioRetimer.cpp
+    src/engine/audio/spatial/EarLibrary.h
+    src/engine/audio/spatial/EarLibrary.cpp
+    src/engine/audio/spatial/HrtfConvert.h
+    src/engine/audio/spatial/HrtfConvert.cpp
+    src/engine/audio/spatial/HrtfSet.h
+    src/engine/audio/spatial/HrtfSet.cpp
+    src/engine/audio/spatial/SofaFile.h
+    src/engine/audio/spatial/SofaFile.cpp
+    src/engine/audio/spatial/SpatialDsp.h
+    src/engine/audio/spatial/SpatialRoom.h
+    src/engine/audio/spatial/SpatialRoomBus.h
+    src/engine/audio/spatial/SpatialRoomBus.cpp
+    src/engine/audio/spatial/SpatialSource.h
+    src/engine/audio/spatial/SpatialSource.cpp
+    src/engine/audio/spatial/SphereMesh.h
+    src/engine/audio/spatial/SphereMesh.cpp
 )
 # Nothing here is a QObject, and AUTOMOC would otherwise scan JUCE's amalgamated sources.
 set_target_properties(driftaudiodsp PROPERTIES AUTOMOC OFF)
 target_include_directories(driftaudiodsp PUBLIC src)
 target_link_libraries(driftaudiodsp PUBLIC driftcore)
+# The licence and notice travel with the data they cover.
+qt_add_resources(driftaudiodsp "drift_hrtf"
+    PREFIX "/hrtf"
+    BASE "${CMAKE_SOURCE_DIR}/resources/hrtf"
+    FILES
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_ku100.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_h6.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_h7.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_h11.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_h18.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/sadie2_h19.hrtf"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/NOTICE"
+        "${CMAKE_SOURCE_DIR}/resources/hrtf/LICENSE-APACHE-2.0"
+)
+# The same for libmysofa, whose licence asks for its text to come with a binary.
+qt_add_resources(driftaudiodsp "drift_mysofa_licence"
+    PREFIX "/licenses/libmysofa"
+    BASE "${DRIFT_MYSOFA_SOURCE_DIR}"
+    FILES "${DRIFT_MYSOFA_SOURCE_DIR}/LICENSE"
+)
 target_link_libraries(driftaudiodsp PRIVATE juce::juce_dsp juce::juce_recommended_config_flags
-    ${DRIFT_SOUNDTOUCH_TARGET})
+    ${DRIFT_SOUNDTOUCH_TARGET} drift_mysofa)
 # JUCE_USE_CURL and JUCE_WEB_BROWSER matter: without them juce_core links libcurl on Linux, which
 # is exactly the dependency creep this split exists to prevent.
 target_compile_definitions(driftaudiodsp PRIVATE
@@ -2717,7 +2758,10 @@ qt_add_qml_module(drift
         src/qml/components/properties/ShapeCropSection.qml
         src/qml/components/properties/StabilizeInspector.qml
         src/qml/components/properties/AudioInspector.qml
+        src/qml/components/properties/AudioInspectorSpatialSection.qml
+        src/qml/components/properties/EarsPicker.qml
         src/qml/components/properties/EqualizerEditor.qml
+        src/qml/components/properties/SpatialParamRow.qml
         src/qml/components/properties/AudioEffectsInspector.qml
         src/qml/components/properties/SpeedFadeInspector.qml
         src/qml/components/properties/AnimationInspector.qml
@@ -3472,6 +3516,7 @@ qt_add_qml_module(drift
         src/qml/components/dialogs/LayoutChooserTemplateRow.qml
         src/qml/components/dialogs/LayoutChooserCategoryButton.qml
         src/qml/components/dialogs/ExportDialogWorkAreaCheck.qml
+        src/qml/components/dialogs/ExportDialogSpatialRow.qml
         src/qml/components/dialogs/ExportDialogVideoSection.qml
         src/qml/components/dialogs/ExportDialogModeBar.qml
         src/qml/components/dialogs/ExportDialogGifSection.qml

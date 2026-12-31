@@ -1,5 +1,8 @@
 #include "engine/audio/AudioMixer.h"
 
+#include "engine/audio/spatial/EarLibrary.h"
+#include "engine/audio/spatial/SpatialRoomBus.h"
+#include "engine/audio/spatial/SpatialSource.h"
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
@@ -7,12 +10,60 @@
 #include "core/edit/TimelineOps.h"
 #include "core/project/Transition.h"
 
+#include <QFile>
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <numeric>
+#include <span>
+#include <string>
 #include <utility>
+
+struct SpatialClipState
+{
+    static constexpr int64_t kNowhere = std::numeric_limits<int64_t>::min();
+
+    drift::SpatialSource source;
+    int sampleRate = 0;
+    int64_t nextSample = kNowhere;
+    // Silent frames the source still needs after the clip's last sound, to ring out.
+    int tailLeft = 0;
+    QVector<float> input;
+    QVector<float> output;
+};
+
+struct SpatialRoomState
+{
+    drift::SpatialRoomBus bus;
+    int sampleRate = 0;
+    int64_t nextSample = 0;
+    int64_t silentFrames = std::numeric_limits<int64_t>::max(); // since a source last played into it
+};
+
+// The ears a mixer plays through, looked up again only when something about them changed.
+struct SpatialEars
+{
+    QString id;
+    int sampleRate = 0;
+    quint64 revision = 0;
+    std::shared_ptr<const drift::HrtfSet> set;
+
+    const std::shared_ptr<const drift::HrtfSet> &get(const QString &wanted, int rate)
+    {
+        drift::EarLibrary &library = drift::EarLibrary::instance();
+        const quint64 current = library.revision();
+        if (revision != current || sampleRate != rate || id != wanted) {
+            set = library.load(wanted, rate);
+            id = wanted;
+            sampleRate = rate;
+            revision = current;
+        }
+        return set;
+    }
+};
 
 namespace {
 
@@ -425,6 +476,7 @@ struct ClipMix
     quint64 streamSalt;
     int depth;
     quint64 snapshotSerial;
+    bool spatialEnabled; // the mixer's switch
     drift::AudioSpectrumTap &spectrumTap;
 
     // A transition across a butt cut can play this clip into the media past its edges.
@@ -432,6 +484,9 @@ struct ClipMix
     drift::TimeUs audibleStartUs = 0;
     drift::TimeUs audibleEndUs = 0;
     std::shared_ptr<ClipAudioState> state;
+
+    // The clip is placed around the listener here, so neither pan applies.
+    bool placed() const { return spatialEnabled && clip.spatial.enabled; }
 
     // False for a clip without anything to play.
     bool begin()
@@ -470,8 +525,8 @@ struct ClipMix
     }
 };
 
-// Adds the clip to `mixBuffer`, its tail included.
-void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sampleCount, float *mixBuffer,
+// Adds the clip to `mixBuffer`. False when it is silent for all of the block, its tail included.
+bool accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sampleCount, float *mixBuffer,
                          const QList<const drift::Clip *> &blockLaneClips, size_t blockLaneKey,
                          float *outPeakL = nullptr, float *outPeakR = nullptr)
 {
@@ -492,20 +547,20 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
                                                             / sampleRate);
 
     if (bufferEndUs <= audibleStartUs)
-        return;
+        return false;
 
     // Past its end a clip has no audio of its own left, only what its effects still ring with.
     const bool pastEnd = timelineStartUs >= audibleEndUs;
     const bool ownEffects = !clip.audioEffects.isEmpty() && !clip.audioEffectsBypassed;
     const bool mayRing = clip.audioEffectsRing && (ownEffects || !trackLanes.isEmpty());
     if (pastEnd && (!mayRing || timelineStartUs - audibleEndUs >= kMaxRingUs))
-        return;
+        return false;
     // Zero after a fade-out or a crossfade, whose silence the tail must not undo.
     const float tailGain = mayRing && bufferEndUs > audibleEndUs
                                ? static_cast<float>(gainAtAudibleEnd(track, clip, audibleEndUs, edge))
                                : 0.0f;
     if (pastEnd && tailGain <= 0.0f)
-        return;
+        return false;
 
     // The tail keeps the chain the clip ended on: a lane adjustment usually ends with its clip, and
     // dropping its effects there would cut their tail.
@@ -519,7 +574,7 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
     const QList<const drift::Clip *> &laneClips = pastEnd ? endLaneClips : blockLaneClips;
     const bool hasEffects = ownEffects || !laneClips.isEmpty();
     if (pastEnd && !hasEffects)
-        return;
+        return false;
 
     const drift::TimeUs blockDurUs = static_cast<drift::TimeUs>(
         (static_cast<int64_t>(sampleCount) * drift::kUsPerSecond) / sampleRate);
@@ -542,6 +597,8 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
             state.nestedMixer->setNesting(qHashMulti(streamSalt, clip.id), depth + 1);
             state.nestedMixer->setProject(state.nestedView.get());
         }
+        // A composite that is placed itself is one source: what is inside plays into it dry.
+        state.nestedMixer->setSpatialEnabled(mix.spatialEnabled && !clip.spatial.enabled);
         // Refreshed whenever the project changed so edits inside the composite are heard; the
         // address stays put, so the nested mixer keeps its per-clip state. Keyed on the snapshot
         // serial, not its address: a new snapshot can be allocated where a freed one was.
@@ -589,7 +646,7 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
             usToFrames(qMin(kMaxRingUs, drift::TimeUs{memoryMs} * 1000 * kRingMemoryFactor), sampleRate);
         const int64_t tailOffset = pastEnd ? usToFrames(timelineStartUs - audibleEndUs, sampleRate) : 0;
         if (pastEnd && tailOffset >= ringFrames)
-            return;
+            return false;
         // With a tail to follow, the de-click ramp goes before the effects: after them it would
         // silence the tail at the edge and let it jump back up.
         const bool rampBefore = rings && clip.audioFadeOutUs > 0 && !edge.ownsOut;
@@ -599,7 +656,7 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
                                 && qAbs(timelineStartUs - lastEndUs) <= kTimelineGapToleranceUs;
         if (pastEnd && continuous && state.tailDone && state.tailEndUs == audibleEndUs) {
             rack.setLastTimelineEndUs(timelineStartUs + blockDurUs);
-            return;
+            return false;
         }
 
         // A rebuild means the stages themselves are new and hold no history, so it is as much a
@@ -608,7 +665,7 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
         const bool active =
             rack.configure(state.effectSpecs, sampleRate, &rebuilt);
         if (pastEnd && !active)
-            return;
+            return false;
         const bool prime = active && (!continuous || rebuilt);
         if (!pastEnd || prime || state.tailEndUs != audibleEndUs) {
             state.tailEndUs = bufferEndUs > audibleEndUs ? audibleEndUs : -1;
@@ -700,8 +757,9 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
                                   * clip.fadeMultiplier(t, edge.ownsIn, edge.ownsOut)
                                   * clip.audioEdgeMultiplier(t, edge.ownsIn, edge.ownsOut || rings));
     };
-    const float scaleL = panL * trackVol * trackPanL;
-    const float scaleR = panR * trackVol * trackPanR;
+    const bool panned = !mix.placed();
+    const float scaleL = panned ? panL * trackVol * trackPanL : trackVol;
+    const float scaleR = panned ? panR * trackVol * trackPanR : trackVol;
 
     float peakL = 0.0f;
     float peakR = 0.0f;
@@ -727,6 +785,197 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
         *outPeakL = qMax(*outPeakL, peakL);
     if (outPeakR)
         *outPeakR = qMax(*outPeakR, peakR);
+    return true;
+}
+
+// Longer than SpatialSource::tailFrames() at any rate.
+constexpr drift::TimeUs kSpatialTailUs = 150'000;
+
+// One mix's ears and room, looked up when the first placed clip of a block needs them.
+struct RoomMix
+{
+    QMutex &mutex;
+    std::shared_ptr<SpatialRoomState> &shared;
+    SpatialEars &ears;
+    const QString &earsId;
+    drift::SpatialSource::Settings settings;
+    int64_t sample = 0; // absolute, where the block starts
+    int sampleCount = 0;
+    int sampleRate = 0;
+    std::shared_ptr<SpatialRoomState> state;
+    drift::SpatialSends sends;
+    bool fed = false;
+
+    const std::shared_ptr<const drift::HrtfSet> &hrtf() { return ears.get(earsId, sampleRate); }
+
+    bool sounds() const { return settings.room.lateLevel > 0.0f || settings.room.earlyLevel > 0.0f; }
+
+    // The room, if there is one, has nothing left to play.
+    bool idle() const { return state->silentFrames >= state->bus.tailFrames(); }
+
+    // Null when there is no room for the clips to ring in.
+    const drift::SpatialSends *feed()
+    {
+        if (!state && sounds()) {
+            state = std::make_shared<SpatialRoomState>();
+            const QMutexLocker lock(&mutex);
+            shared = state;
+        }
+        if (!state || (!sounds() && idle()))
+            return nullptr;
+        if (!fed) {
+            open();
+            fed = true;
+        }
+        return &sends;
+    }
+
+    void open()
+    {
+        SpatialRoomState &room = *state;
+        if (room.sampleRate != sampleRate) {
+            room.bus.prepare(sampleRate);
+            room.sampleRate = sampleRate;
+            room.silentFrames = std::numeric_limits<int64_t>::max();
+        }
+        if (room.nextSample != sample || idle())
+            room.bus.reset();
+        room.bus.setRoom(settings.room);
+        room.bus.setOutput(settings.output, hrtf());
+        room.nextSample = sample + sampleCount;
+        sends = room.bus.begin(sampleCount);
+    }
+
+    // Adds the room to the mix once every clip has played into it.
+    void finish(float *mixBuffer)
+    {
+        if (!state)
+            return;
+        SpatialRoomState &room = *state;
+        if (!fed) {
+            if (room.nextSample != sample || room.sampleRate != sampleRate || idle()) {
+                room.silentFrames = std::numeric_limits<int64_t>::max();
+                return;
+            }
+            open();
+        }
+        // Not when the room was just switched off: then this is the last of what it plays.
+        if (fed && sounds())
+            room.silentFrames = 0;
+        else if (!idle())
+            room.silentFrames += sampleCount;
+        room.bus.process(mixBuffer, sampleCount);
+    }
+};
+
+drift::TimeUs samplesToUs(int64_t samples, int sampleRate)
+{
+    return samples * drift::kUsPerSecond / sampleRate;
+}
+
+// `frames`, or a few more, so that they last a whole number of microseconds. Going back by that far
+// loses nothing to rounding, so the readers land on the sample they would have played.
+int wholeMicroseconds(int frames, int sampleRate)
+{
+    const int step = sampleRate / std::gcd(sampleRate, static_cast<int>(drift::kUsPerSecond));
+    return (frames + step - 1) / step * step;
+}
+
+// accumulateClipAudio() for a clip with 3D sound: the same sound up to the track volume, placed around
+// the listener instead of panned.
+void accumulatePlacedClip(ClipMix &mix, RoomMix &room, drift::TimeUs timelineStartUs, int sampleCount,
+                          float *mixBuffer, const QList<const drift::Clip *> &blockLaneClips, size_t blockLaneKey,
+                          float *outPeakL, float *outPeakR)
+{
+    const int sampleRate = mix.sampleRate;
+    if (timelineStartUs + framesToUs(sampleCount, sampleRate) <= mix.audibleStartUs)
+        return;
+    const bool mayRing = mix.clip.audioEffectsRing && (!mix.clip.audioEffects.isEmpty() || !mix.trackLanes.isEmpty());
+    if (timelineStartUs - mix.audibleEndUs >= kSpatialTailUs + (mayRing ? kMaxRingUs : 0))
+        return;
+
+    ClipAudioState &state = mix.ensureState();
+    if (!state.spatial)
+        state.spatial = std::make_shared<SpatialClipState>();
+    SpatialClipState &spatial = *state.spatial;
+    drift::SpatialSource &source = spatial.source;
+    if (spatial.sampleRate != sampleRate) {
+        source.prepare(sampleRate, room.hrtf());
+        spatial.sampleRate = sampleRate;
+        spatial.nextSample = SpatialClipState::kNowhere;
+    }
+    source.setHrtf(room.hrtf());
+    source.setSettings(room.settings);
+    const auto motion = [&mix, sampleRate](int64_t sample) {
+        return drift::clipSpatialPlacementAt(mix.clip, samplesToUs(sample, sampleRate));
+    };
+    const auto silence = [](QVector<float> &buffer, int frames) {
+        buffer.resize(frames * 2);
+        std::fill(buffer.begin(), buffer.end(), 0.0f);
+    };
+
+    if (spatial.nextSample != room.sample) {
+        source.reset();
+        spatial.tailLeft = 0;
+        // What the clip played just before this block is still on its way to the ears. Rendering it
+        // leaves the effects and the readers where the block carries on, so nothing is primed twice.
+        if (timelineStartUs > mix.audibleStartUs) {
+            // And what it sent into the room is still on its way through the ears' filters there.
+            const drift::SpatialSends *sends = room.feed();
+            const int echoes = sends ? room.state->bus.historyFrames() : 0;
+            const int frames = wholeMicroseconds(source.primeFrames() + echoes, sampleRate);
+            const drift::TimeUs startUs = timelineStartUs - samplesToUs(frames, sampleRate);
+            QList<const drift::Clip *> trackLive;
+            QList<const drift::Clip *> live;
+            liveAdjustments(mix.trackLanes, startUs, trackLive);
+            const size_t laneKey = adjustmentsForClip(trackLive, mix.clip, live);
+            silence(spatial.input, frames);
+            if (accumulateClipAudio(mix, startUs, frames, spatial.input.data(), live, laneKey)) {
+                silence(spatial.output, frames);
+                const int before = frames - echoes;
+                source.process(spatial.input.constData(), before, room.sample - frames, motion, spatial.output.data(), nullptr);
+                if (sends) {
+                    const drift::SpatialSends history = sends->from(-echoes);
+                    // The reverb starts with the block; what fed it before is primeSpatialRoom()'s business.
+                    source.process(spatial.input.constData() + before * 2, echoes, room.sample - echoes, motion,
+                                   spatial.output.data() + before * 2, &history);
+                }
+                spatial.tailLeft = source.tailFrames();
+            }
+        }
+    }
+    spatial.nextSample = room.sample + sampleCount;
+
+    silence(spatial.input, sampleCount);
+    if (accumulateClipAudio(mix, timelineStartUs, sampleCount, spatial.input.data(), blockLaneClips, blockLaneKey))
+        spatial.tailLeft = source.tailFrames();
+    else if (spatial.tailLeft > 0)
+        spatial.tailLeft -= sampleCount;
+    else
+        return;
+
+    silence(spatial.output, sampleCount);
+    source.process(spatial.input.constData(), sampleCount, room.sample, motion, spatial.output.data(), room.feed());
+    for (int i = 0; i < sampleCount; ++i) {
+        const float left = spatial.output[i * 2];
+        const float right = spatial.output[i * 2 + 1];
+        mixBuffer[i * 2] += left;
+        mixBuffer[i * 2 + 1] += right;
+        *outPeakL = qMax(*outPeakL, qAbs(left));
+        *outPeakR = qMax(*outPeakR, qAbs(right));
+    }
+}
+
+bool hasPlacedClips(const drift::Project &project)
+{
+    bool found = false;
+    project.forEachTrackList([&found](const QList<drift::Track> &tracks) {
+        for (const drift::Track &track : tracks) {
+            for (const drift::Clip &clip : track.clips)
+                found = found || (clip.enabled && clip.spatial.enabled);
+        }
+    });
+    return found;
 }
 
 } // namespace
@@ -776,6 +1025,8 @@ void AudioMixer::setProject(const drift::Project *project)
     if (m_project != project) {
         QMutexLocker locker(&m_clipAudioMutex);
         m_clipAudio.clear();
+        m_spatialRoom.reset();
+        m_blockEndUs = -1;
         // A snapshot of the previous project must not outlive the switch.
         QMutexLocker snapshotLocker(&m_snapshotMutex);
         m_snapshot.reset();
@@ -786,6 +1037,15 @@ void AudioMixer::setProject(const drift::Project *project)
 
 void AudioMixer::setSnapshot(std::shared_ptr<const drift::Project> snapshot, quint64 serial)
 {
+    if (snapshot && m_spatialEnabled && hasPlacedClips(*snapshot)) {
+        // Read here what the audio thread would otherwise stop for.
+        int rate = 0;
+        {
+            QMutexLocker locker(&m_clipAudioMutex);
+            rate = m_blockRate;
+        }
+        drift::EarLibrary::instance().load(snapshot->spatialAudio().ears, rate > 0 ? rate : snapshot->sampleRate());
+    }
     QMutexLocker locker(&m_snapshotMutex);
     m_snapshot = std::move(snapshot);
     m_snapshotSerial = m_snapshot ? serial : 0;
@@ -796,6 +1056,8 @@ void AudioMixer::resetClipAudioState()
     {
         QMutexLocker locker(&m_clipAudioMutex);
         m_clipAudio.clear();
+        m_spatialRoom.reset();
+        m_blockEndUs = -1;
     }
     {
         QMutexLocker lock(&m_levelsMutex);
@@ -880,14 +1142,38 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
     QList<const drift::Clip *> live;
     QList<const drift::Clip *> trackLive;
 
+    if (!m_spatialEars)
+        m_spatialEars = std::make_shared<SpatialEars>();
+    RoomMix room{.mutex = m_clipAudioMutex, .shared = m_spatialRoom, .ears = *m_spatialEars,
+                 .earsId = project->spatialAudio().ears, .settings = {}, .state = {}, .sends = {}};
+    {
+        QMutexLocker locker(&m_clipAudioMutex);
+        if (m_blockEndUs < 0 || m_blockRate != sampleRate
+            || qAbs(timelineStartUs - m_blockEndUs) > kTimelineGapToleranceUs)
+            m_nextSample = (timelineStartUs * sampleRate + drift::kUsPerSecond / 2) / drift::kUsPerSecond;
+        room.sample = m_nextSample;
+        room.state = m_spatialRoom;
+        m_nextSample += sampleCount;
+        m_blockEndUs = timelineStartUs + framesToUs(sampleCount, sampleRate);
+        m_blockRate = sampleRate;
+    }
+    room.sampleCount = sampleCount;
+    room.sampleRate = sampleRate;
+    room.settings.output = project->spatialAudio().output;
+    room.settings.room = drift::spatialRoom(project->spatialAudio().room);
     const auto accumulate = [&](const drift::Track &track, const drift::Clip &clip,
                                 const QList<const drift::Clip *> &lanes, float *peakL, float *peakR) {
         const size_t laneKey = adjustmentsForClip(trackLive, clip, live);
         ClipMix clipMix{.project = *project, .track = track, .clip = clip, .sampleRate = sampleRate,
                         .stateMutex = m_clipAudioMutex, .clipAudio = m_clipAudio, .trackLanes = lanes,
                         .streamSalt = m_streamSalt, .depth = m_depth, .snapshotSerial = serial,
-                        .spectrumTap = m_spectrumTap, .edge = {}, .state = {}};
-        if (clipMix.begin())
+                        .spatialEnabled = m_spatialEnabled, .spectrumTap = m_spectrumTap, .edge = {}, .state = {}};
+        if (!clipMix.begin())
+            return;
+        if (clipMix.placed())
+            accumulatePlacedClip(clipMix, room, timelineStartUs, sampleCount, interleavedStereoOut, live, laneKey,
+                                 peakL, peakR);
+        else
             accumulateClipAudio(clipMix, timelineStartUs, sampleCount, interleavedStereoOut, live, laneKey, peakL, peakR);
     };
 
@@ -921,6 +1207,8 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
         }
         newTrackLevels.insert(ti, {peakL, peakR});
     }
+
+    room.finish(interleavedStereoOut);
 
     // The master bus runs on the summed mix, before the limiter — an adjustment that raises level
     // must still be caught by the soft clip rather than sitting outside it.
@@ -999,15 +1287,48 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
     }
 }
 
+void AudioMixer::primeSpatialRoom(drift::TimeUs startUs, int sampleRate) const
+{
+    std::shared_ptr<const drift::Project> hold;
+    {
+        QMutexLocker locker(&m_snapshotMutex);
+        hold = m_snapshot;
+    }
+    const drift::Project *project = hold ? hold.get() : m_project;
+    if (!project || !m_spatialEnabled || project->spatialAudio().room == drift::SpatialRoomPreset::None
+        || !hasPlacedClips(*project))
+        return;
+    drift::SpatialRoomBus bus;
+    bus.prepare(sampleRate);
+    bus.setRoom(drift::spatialRoom(project->spatialAudio().room));
+    const int64_t start = (startUs * sampleRate + drift::kUsPerSecond / 2) / drift::kUsPerSecond;
+    constexpr int kFrames = 4096;
+    QVector<float> unheard(kFrames * 2);
+    for (int64_t left = qMin<int64_t>(start, wholeMicroseconds(bus.primeFrames(), sampleRate)); left > 0;) {
+        const int count = static_cast<int>(qMin<int64_t>(left, kFrames));
+        mix(startUs - (samplesToUs(start, sampleRate) - samplesToUs(start - left, sampleRate)), count, sampleRate,
+            unheard.data());
+        left -= count;
+    }
+}
+
 drift::TimeUs AudioMixer::tailEndUs(const drift::Project &project, drift::TimeUs endUs, int sampleRate)
 {
     AudioMixer mixer;
     mixer.setMasterClipEnabled(false);
     mixer.setProject(&project);
+    drift::TimeUs longestUs = kMaxRingUs;
+    if (hasPlacedClips(project)) {
+        drift::SpatialRoomBus bus;
+        bus.prepare(sampleRate);
+        bus.setRoom(drift::spatialRoom(project.spatialAudio().room));
+        longestUs += kSpatialTailUs + framesToUs(bus.tailFrames(), sampleRate);
+        mixer.primeSpatialRoom(endUs, sampleRate);
+    }
     constexpr int kFrames = 4096;
     QVector<float> block(kFrames * 2);
     int64_t last = 0;
-    for (int64_t done = 0; framesToUs(static_cast<int>(done), sampleRate) < kMaxRingUs; done += kFrames) {
+    for (int64_t done = 0; framesToUs(static_cast<int>(done), sampleRate) < longestUs; done += kFrames) {
         mixer.mix(endUs + framesToUs(static_cast<int>(done), sampleRate), kFrames, sampleRate, block.data());
         for (int i = 0; i < kFrames; ++i) {
             if (qMax(std::fabs(block[i * 2]), std::fabs(block[i * 2 + 1])) >= kRingSilence)

@@ -329,6 +329,50 @@ struct glz::meta<drift::ClipMotionBlur>
 };
 
 template <>
+struct glz::meta<drift::SpatialOutput>
+{
+    using enum drift::SpatialOutput;
+    static constexpr auto value = glz::enumerate("headphones", Binaural, "speakers", Speakers);
+};
+
+template <>
+struct glz::meta<drift::SpatialRoomPreset>
+{
+    using enum drift::SpatialRoomPreset;
+    static constexpr auto value = glz::enumerate("none", None, "smallRoom", SmallRoom, "livingRoom", LivingRoom, "studio",
+                                                 Studio, "hall", Hall, "cathedral", Cathedral, "outdoors", Outdoors);
+};
+
+template <>
+struct glz::meta<drift::SpatialAudioSettings>
+{
+    using T = drift::SpatialAudioSettings;
+    static constexpr auto value = glz::object("ears", &T::ears, "output", &T::output, "room", &T::room);
+};
+
+template <>
+struct glz::meta<drift::SpatialOrbitMotion>
+{
+    using T = drift::SpatialOrbitMotion;
+    static constexpr auto value = glz::object("clockwise", &T::clockwise, "enabled", &T::enabled, "phaseDegrees",
+                                              &T::phaseDegrees, "secondsPerTurn", &T::secondsPerTurn);
+};
+
+template <>
+struct glz::meta<drift::ClipSpatial>
+{
+    using T = drift::ClipSpatial;
+    static constexpr auto value = glz::object(
+        "enabled", &T::enabled,
+        "orbit", DRIFT_JSON_SKIP_IF(T, orbit, self.orbit == drift::SpatialOrbitMotion{}),
+        "roomSend", DRIFT_JSON_SKIP_IF(T, roomSend, self.roomSend.isEmpty()),
+        "width", DRIFT_JSON_SKIP_IF(T, width, self.width.isEmpty()),
+        "x", DRIFT_JSON_SKIP_IF(T, x, self.x.isEmpty()),
+        "y", DRIFT_JSON_SKIP_IF(T, y, self.y.isEmpty()),
+        "z", DRIFT_JSON_SKIP_IF(T, z, self.z.isEmpty()));
+};
+
+template <>
 struct glz::meta<drift::Clip>
 {
     using T = drift::Clip;
@@ -473,6 +517,7 @@ struct glz::meta<drift::Clip>
                         return self.sourceFrameAngle;
                     }>,
         "sourceVideoClipId", &T::sourceVideoClipId,
+        "spatial", DRIFT_JSON_SKIP_IF(T, spatial, self.spatial == drift::ClipSpatial{}),
         "speed", &T::speed,
         "speedCurve", &T::speedCurve,
         "srcInUs", &T::srcIn,
@@ -703,6 +748,7 @@ struct glz::meta<drift::ProjectDoc>
         "rhythm", DRIFT_JSON_SKIP_IF(T, rhythm, self.rhythm.isEmpty()),
         "sampleRate", &T::sampleRate,
         "sequences", DRIFT_JSON_SKIP_IF(T, sequences, self.sequences.isEmpty()),
+        "spatialAudio", DRIFT_JSON_SKIP_IF(T, spatialAudio, self.spatialAudio == drift::SpatialAudioSettings{}),
         "teleprompterScript", DRIFT_JSON_SKIP_IF(T, teleprompterScript, self.teleprompterScript.isEmpty()),
         "tracks", &T::tracks,
         "width", &T::width,

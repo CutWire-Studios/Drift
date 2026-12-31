@@ -101,6 +101,7 @@ enum class Location {
     TextStyles,
     TitleTemplates,
     TextAnimations,
+    Ears, // imported head filters for 3D sound
 
     // App local data
     Logs,

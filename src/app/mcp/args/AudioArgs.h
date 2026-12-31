@@ -22,6 +22,9 @@ enum class RhythmPart { beats, onsets, hits, sections, drops, energy };
 enum class RhythmMethod { auto_, dsp };
 enum class SilenceMethod { energy, vad };
 enum class SheetReturn { image, path };
+enum class SpatialOutputName { headphones, speakers };
+enum class EarsAction { import_, rename, remove };
+enum class SpatialRoomName { none, smallRoom, livingRoom, studio, hall, cathedral, outdoors };
 
 struct AudioSummaryArgs
 {
@@ -145,6 +148,42 @@ struct SetVolumeArgs
     std::optional<int> index;
     double value{};
     std::optional<double> at;
+};
+
+struct SetClipSpatialArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<bool> enabled;
+    std::optional<double> x;
+    std::optional<double> y;
+    std::optional<double> z;
+    std::optional<double> direction;
+    std::optional<double> height;
+    std::optional<double> distance;
+    std::optional<double> width;
+    std::optional<double> room;
+    std::optional<bool> orbit;
+    std::optional<double> orbit_seconds_per_turn;
+    std::optional<bool> orbit_clockwise;
+    std::optional<double> orbit_phase_degrees;
+    std::optional<double> at;
+};
+
+struct SetSpatialAudioArgs
+{
+    std::optional<SpatialOutputName> output;
+    std::optional<SpatialRoomName> room;
+    std::optional<QString> ears;
+};
+
+struct ManageEarsArgs
+{
+    EarsAction action{};
+    std::optional<QString> path;
+    std::optional<QString> id;
+    std::optional<QString> name;
 };
 
 struct AdjustVolumeArgs

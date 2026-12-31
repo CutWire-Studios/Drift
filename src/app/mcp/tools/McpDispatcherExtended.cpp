@@ -67,6 +67,7 @@
 
 #include <QByteArray>
 #include <QDir>
+#include <QCoreApplication>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
@@ -6122,6 +6123,115 @@ QJsonObject McpDispatcher::opAdjustVolume(const AdjustVolumeArgs &args)
     return ok({{QStringLiteral("id"), clip.id},
                {QStringLiteral("volume"),
                 drift::mcpdetail::round3(clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0))}});
+}
+
+QJsonObject McpDispatcher::opSetClipSpatial(const SetClipSpatialArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+
+    SpatialPatch patch;
+    patch.enabled = args.enabled;
+    patch.x = args.x;
+    patch.y = args.y;
+    patch.z = args.z;
+    patch.direction = args.direction;
+    patch.height = args.height;
+    patch.distance = args.distance;
+    patch.width = args.width;
+    patch.roomSend = args.room;
+    patch.orbitEnabled = args.orbit;
+    patch.orbitSecondsPerTurn = args.orbit_seconds_per_turn;
+    patch.orbitClockwise = args.orbit_clockwise;
+    patch.orbitPhaseDegrees = args.orbit_phase_degrees;
+
+    const bool cartesian = args.x || args.y || args.z;
+    const bool spherical = args.direction || args.height || args.distance;
+    if (cartesian && spherical)
+        return err("bad_args", QStringLiteral("Give the position as x/y/z or as direction/height/distance, not both"));
+    if (!args.enabled && !cartesian && !spherical && !args.width && !args.room && !args.orbit
+        && !args.orbit_seconds_per_turn && !args.orbit_clockwise && !args.orbit_phase_degrees)
+        return err("bad_args", QStringLiteral("Nothing to change: pass enabled, a position, width, room or an orbit field"));
+
+    const drift::Track &track = m_controller->project()->tracks().at(ref.track);
+    if (!AppController::clipCarriesAudio(track.clips.at(ref.clip)))
+        return err("unsupported", QStringLiteral("This clip has no audio to place in 3D"));
+    if (track.locked)
+        return err("locked", QStringLiteral("The clip's track is locked"));
+
+    const QString error = m_controller->editClipSpatial(ref.track, ref.clip, patch, args.at);
+    if (!error.isEmpty())
+        return err("failed", error);
+    return ok(m_controller->mcp()->spatialState(ref.track, ref.clip, args.at));
+}
+
+QJsonObject McpDispatcher::opSetSpatialAudio(const SetSpatialAudioArgs &args)
+{
+    if (!args.output && !args.room && !args.ears)
+        return err("bad_args", QStringLiteral("Nothing to change: pass output, room and/or ears"));
+    ProjectFileController *file = m_controller->projectFile();
+    if (args.ears) {
+        QStringList known;
+        for (const QVariant &set : file->earsSets())
+            known.append(set.toMap().value(QStringLiteral("id")).toString());
+        if (!known.contains(*args.ears))
+            return err("not_found", QStringLiteral("No ears \"%1\"; ears_sets lists: %2")
+                                        .arg(*args.ears, known.join(QLatin1String(", "))));
+    }
+    if (args.output)
+        file->setSpatialOutput(*args.output == SpatialOutputName::speakers ? QStringLiteral("speakers")
+                                                                          : QStringLiteral("headphones"));
+    if (args.room) {
+        static const QStringList rooms = {QStringLiteral("none"),       QStringLiteral("smallRoom"),
+                                          QStringLiteral("livingRoom"), QStringLiteral("studio"),
+                                          QStringLiteral("hall"),       QStringLiteral("cathedral"),
+                                          QStringLiteral("outdoors")};
+        file->setSpatialRoom(rooms.at(static_cast<int>(*args.room)));
+    }
+    if (args.ears)
+        file->setSpatialEars(*args.ears);
+    return ok(m_controller->mcp()->spatialAudioState());
+}
+
+QJsonObject McpDispatcher::opManageEars(const ManageEarsArgs &args)
+{
+    ProjectFileController *file = m_controller->projectFile();
+    if (args.action == EarsAction::import_) {
+        if (!args.path || args.path->isEmpty())
+            return err("bad_args", QStringLiteral("import needs path"));
+        if (file->earsImporting())
+            return err("busy", QStringLiteral("Another import is still running"));
+        QString id;
+        QString error;
+        QEventLoop loop;
+        QObject::connect(file, &ProjectFileController::earsImportFinished, &loop,
+                         [&](const QString &newId, const QString &message) {
+                             id = newId;
+                             error = message;
+                             loop.quit();
+                         });
+        QObject::connect(qApp, &QCoreApplication::aboutToQuit, &loop, &QEventLoop::quit);
+        file->importEars(QUrl::fromLocalFile(*args.path), args.name.value_or(QString()));
+        if (loop.exec() != 0 || (id.isEmpty() && error.isEmpty()))
+            return err("failed", QStringLiteral("Drift is shutting down"));
+        if (id.isEmpty())
+            return err("failed", error);
+        QJsonObject reply = m_controller->mcp()->spatialAudioState();
+        reply.insert(QStringLiteral("id"), id);
+        return ok(reply);
+    }
+    if (!args.id || args.id->isEmpty())
+        return err("bad_args", QStringLiteral("rename and remove need id"));
+    if (args.action == EarsAction::rename) {
+        if (!args.name)
+            return err("bad_args", QStringLiteral("rename needs name"));
+        if (!file->renameEars(*args.id, *args.name))
+            return err("failed", file->earsError());
+    } else if (!file->removeEars(*args.id)) {
+        return err("failed", file->earsError());
+    }
+    return ok(m_controller->mcp()->spatialAudioState());
 }
 
 QJsonObject McpDispatcher::opClearBeatAnalysis(const ClearBeatAnalysisArgs &)

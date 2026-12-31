@@ -802,7 +802,7 @@ void AppController::dissolveComposite(int trackIndex, int clipIndex)
         || !composite.animOut.isNone() || !composite.opacity.isEmpty()
         || !composite.positionX.isEmpty() || !composite.positionY.isEmpty()
         || !composite.scaleX.isEmpty() || !composite.scaleY.isEmpty()
-        || !composite.rotation.isEmpty() || !composite.volume.isEmpty() || composite.flipH
+        || !composite.rotation.isEmpty() || !composite.volume.isEmpty() || composite.spatial != drift::ClipSpatial{} || composite.flipH
         || composite.flipV || composite.layer3d;
 
     setPlaying(false);

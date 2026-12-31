@@ -257,6 +257,11 @@ void lightNewSolidText(drift::Clip &clip, bool wasSolid);
 
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop);
 
+// The clip's 3D sound tracks are keyframe properties "spatialX", "spatialY", "spatialZ",
+// "spatialWidth" and "spatialRoomSend" (kSpatialParams, key capitalised). Null for any other name.
+const drift::SpatialParam *spatialParamForProp(const QString &prop);
+QString spatialPropName(const drift::SpatialParam &param);
+
 // createIfMissing must stay false on read paths: an effect param's track is created lazily, and
 // QMap::operator[] would otherwise insert an empty one into the project behind a const accessor.
 drift::KeyframeTrack<double> *keyframeTrackForProp(drift::Clip &clip, const QString &prop,

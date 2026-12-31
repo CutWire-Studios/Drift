@@ -251,6 +251,12 @@ QList<FieldDesc> clipFields()
         f("audioEffects", "effects", "Audio effects, applied in order."),
         f("audioEffectsRing", "boolean", "Let reverb and echo tails ring on past the clip's end; true when absent."),
         f("audioEffectsBypassed", "boolean", "Play the clip without its own audio effects."),
+        f("spatial", "object",
+          "3D sound: {enabled, x, y, z, width, roomSend, orbit}. While enabled it replaces the clip's and the track's pan. "
+          "x (right), y (up) and z (ahead) are metres from the listener, -100 to 100, default 0, 0, 1; width is the angle "
+          "between the left and right channel, 0 to 180 degrees, default 30; roomSend, 0 to 2, default 1, scales the "
+          "project's room. Those five are keyframes. orbit {enabled, secondsPerTurn (default 8), clockwise, phaseDegrees} "
+          "turns the position around the listener."),
         f("hiddenInLane", "boolean", "Hide this adjustment's chip in its lane."),
         f("enabled", "boolean", "false disables the clip without removing it."),
         f("layer3d", "boolean", "Place the clip in 3D space."),
@@ -305,6 +311,7 @@ QList<KindDesc> build()
                       f("width", "integer", "Canvas width in pixels."),
                       f("height", "integer", "Canvas height in pixels."),
                       f("sampleRate", "integer", "Audio sample rate in Hz."),
+                      f("spatialAudio", "object", "How clips with 3D sound are played: {ears: standard|ears1..ears5|custom-<hash>, output: headphones|speakers, room: none|smallRoom|livingRoom|studio|hall|cathedral|outdoors}. Missing means headphones, the standard ears and livingRoom."),
                       f("background", "object", "Canvas fill: {kind: color|blur|transparent, color, blurStrength, optional blurScalePercent (100–400, default 100)}."),
                       f("teleprompterScript", "string", "Teleprompter text."),
                       f("openSequenceTabs", "array", "Composite tabs open in the editor.", "string"),

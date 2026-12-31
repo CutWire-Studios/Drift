@@ -183,6 +183,7 @@ struct ProjectDoc
     QString projectName = QStringLiteral("Untitled Project");
     int sampleRate = 48000;
     QList<Sequence> sequences;
+    SpatialAudioSettings spatialAudio;
     QString teleprompterScript;
     QList<SourceRhythm> rhythm;
     QList<Track> tracks;
@@ -233,6 +234,8 @@ public:
     int sampleRate() const { return m_sampleRate; }
     void setResolution(int width, int height) { m_width = width; m_height = height; }
     void setSampleRate(int rate) { m_sampleRate = rate; }
+    const SpatialAudioSettings &spatialAudio() const { return m_spatialAudio; }
+    void setSpatialAudio(const SpatialAudioSettings &settings) { m_spatialAudio = settings; }
 
     // The tracks of the timeline open for editing: the main timeline, or the composite sequence
     // named by activeSequenceId(). Every edit path works on these, so opening a composite swaps
@@ -408,6 +411,7 @@ private:
     int m_width = 1920;
     int m_height = 1080;
     int m_sampleRate = 48000;
+    SpatialAudioSettings m_spatialAudio;
     TrackList m_tracks;
     // Main timeline's tracks while a composite is active; stale otherwise (m_tracks holds them).
     TrackList m_rootTracks;

@@ -161,6 +161,7 @@ inline RhythmMap runBeatAnalysis(const drift::Project &snap, drift::TimeUs start
 
     AudioMixer mixer;
     mixer.setProject(&snap);
+    mixer.setSpatialEnabled(false);
 
     constexpr int kWindowFrames = 1 << 18;
     QVector<float> mono(frames, 0.0f);

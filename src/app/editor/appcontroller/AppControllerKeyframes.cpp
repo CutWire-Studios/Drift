@@ -451,6 +451,8 @@ double AppController::propertyBaseValue(int trackIndex, int clipIndex, const QSt
                 return rest.target.y();
         }
     }
+    if (const drift::SpatialParam *spatial = spatialParamForProp(prop))
+        return spatial->defaultValue;
     if (prop == QLatin1String("lightIntensity"))
         return drift::kDefaultLightIntensity;
     if (prop == QLatin1String("lightRange"))
@@ -692,6 +694,10 @@ QStringList AppController::clipAnimatedProperties(int trackIndex, int clipIndex)
         const drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop);
         if (kt && kt->isAnimated())
             out.append(prop);
+    }
+    for (const drift::SpatialParam &param : drift::kSpatialParams) {
+        if ((clip.spatial.*param.track).isAnimated())
+            out.append(spatialPropName(param));
     }
 
     // Transform props stay on the clip, but its effect stack lives on the adjustment linked to

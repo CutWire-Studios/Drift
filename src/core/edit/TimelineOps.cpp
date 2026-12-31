@@ -2748,6 +2748,8 @@ void visitKeyframeTracks(ClipT &clip, Fn &&fn)
     fn(clip.anchorY);
     fn(clip.anchorZ);
     fn(clip.volume);
+    for (const SpatialParam &param : kSpatialParams)
+        fn(clip.spatial.*param.track);
     fn(clip.light.intensity);
     fn(clip.light.range);
     fn(clip.light.cone);
@@ -2786,6 +2788,7 @@ void shiftClipKeyframes(Clip &clip, TimeUs delta)
     if (delta == 0)
         return;
     forEachKeyframeTrack(clip, [delta](KeyframeTrack<double> &track) { track.shiftBy(delta); });
+    advanceSpatialOrbit(clip.spatial, -delta);
 }
 
 QList<TimeUs> clipKeyTimes(const Clip &clip)
@@ -2817,6 +2820,7 @@ void rebaseKeyframesForSplitTail(Clip &tail, TimeUs offset)
         track.pinValueAt(offset);
         track.shiftBy(-offset);
     });
+    advanceSpatialOrbit(tail.spatial, offset);
 }
 
 bool sliceClipToTimelineRange(const Clip &src, TimeUs start, TimeUs end, Clip &out, double fps)

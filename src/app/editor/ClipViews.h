@@ -17,6 +17,8 @@
 #include <QStringList>
 #include <QtCore/qobjectdefs.h>
 
+#include <optional>
+
 // The clip as the inspectors and MCP read it (ClipView, from clipAt and selectedClipData), and the
 // clip queries AppController answers for QML (and, where noted, MCP and the tests): trim
 // previews, transform layer spans, move and replace targets, audio streams and the attributes
@@ -172,6 +174,7 @@ struct ClipboardAttributes
     Q_PROPERTY(bool hasSpeedCurve MEMBER hasSpeedCurve FINAL)
     Q_PROPERTY(bool reverse MEMBER reverse FINAL)
     Q_PROPERTY(bool hasVolume MEMBER hasVolume FINAL)
+    Q_PROPERTY(bool hasSpatial MEMBER hasSpatial FINAL)
     Q_PROPERTY(bool hasEffects MEMBER hasEffects FINAL)
     Q_PROPERTY(int effectCount MEMBER effectCount FINAL)
     Q_PROPERTY(bool hasAudioEffects MEMBER hasAudioEffects FINAL)
@@ -190,6 +193,7 @@ public:
     bool hasSpeedCurve = false;
     bool reverse = false;
     bool hasVolume = false;
+    bool hasSpatial = false;
     bool hasEffects = false;
     int effectCount = 0;
     bool hasAudioEffects = false;
@@ -208,6 +212,7 @@ struct PasteAttributeOptions
     Q_PROPERTY(bool transform MEMBER transform FINAL)
     Q_PROPERTY(bool speed MEMBER speed FINAL)
     Q_PROPERTY(bool volume MEMBER volume FINAL)
+    Q_PROPERTY(bool spatial MEMBER spatial FINAL)
     Q_PROPERTY(bool effects MEMBER effects FINAL)
     Q_PROPERTY(bool audioEffects MEMBER audioEffects FINAL)
     Q_PROPERTY(bool transitions MEMBER transitions FINAL)
@@ -216,6 +221,7 @@ public:
     bool transform = false;
     bool speed = false;
     bool volume = false;
+    bool spatial = false;
     bool effects = false;
     bool audioEffects = false;
     bool transitions = false;
@@ -562,4 +568,73 @@ public:
     QStringList caps;
     QList<TransformParentRef> transformParents;
     bool operator==(const ClipView &) const = default;
+};
+
+// The selected clip's 3D sound at the playhead, in the units the inspector shows: the position as
+// direction (degrees, 0 ahead, positive to the right), height (degrees above the ears) and distance
+// (metres). The clip stores x/y/z; direction and height keep their last defined value where a
+// position leaves them open (on the listener, or straight overhead). `positionKeys` is the clip's
+// position keys, shared by the three. `available` is false for a clip that has no audio to place.
+struct SpatialClipView
+{
+    Q_GADGET
+    Q_PROPERTY(bool available MEMBER available FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(double direction MEMBER direction FINAL)
+    Q_PROPERTY(double height MEMBER height FINAL)
+    Q_PROPERTY(double distance MEMBER distance FINAL)
+    Q_PROPERTY(double width MEMBER width FINAL)
+    Q_PROPERTY(double roomSend MEMBER roomSend FINAL)
+    Q_PROPERTY(bool positionKeyed MEMBER positionKeyed FINAL)
+    Q_PROPERTY(bool positionKeyHere MEMBER positionKeyHere FINAL)
+    Q_PROPERTY(bool widthKeyed MEMBER widthKeyed FINAL)
+    Q_PROPERTY(bool widthKeyHere MEMBER widthKeyHere FINAL)
+    Q_PROPERTY(bool roomKeyed MEMBER roomKeyed FINAL)
+    Q_PROPERTY(bool roomKeyHere MEMBER roomKeyHere FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView positionKeys MEMBER positionKeys FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView widthKeys MEMBER widthKeys FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView roomKeys MEMBER roomKeys FINAL)
+    Q_PROPERTY(bool orbit MEMBER orbit FINAL)
+    Q_PROPERTY(double orbitSecondsPerTurn MEMBER orbitSecondsPerTurn FINAL)
+    Q_PROPERTY(bool orbitClockwise MEMBER orbitClockwise FINAL)
+public:
+    bool available = false;
+    bool enabled = false;
+    double direction = 0.0;
+    double height = 0.0;
+    double distance = 1.0;
+    double width = 30.0;
+    double roomSend = 1.0;
+    bool positionKeyed = false;
+    bool positionKeyHere = false;
+    bool widthKeyed = false;
+    bool widthKeyHere = false;
+    bool roomKeyed = false;
+    bool roomKeyHere = false;
+    drift::KeyframeTrackView positionKeys;
+    drift::KeyframeTrackView widthKeys;
+    drift::KeyframeTrackView roomKeys;
+    bool orbit = false;
+    double orbitSecondsPerTurn = 8.0;
+    bool orbitClockwise = true;
+    bool operator==(const SpatialClipView &) const = default;
+};
+
+// What an edit of a clip's 3D sound changes; only the set members are touched. Position is either
+// x/y/z in metres or direction/height/distance (degrees, degrees, metres), never both.
+struct SpatialPatch
+{
+    std::optional<bool> enabled;
+    std::optional<double> x;
+    std::optional<double> y;
+    std::optional<double> z;
+    std::optional<double> direction;
+    std::optional<double> height;
+    std::optional<double> distance;
+    std::optional<double> width;
+    std::optional<double> roomSend;
+    std::optional<bool> orbitEnabled;
+    std::optional<double> orbitSecondsPerTurn;
+    std::optional<bool> orbitClockwise;
+    std::optional<double> orbitPhaseDegrees;
 };

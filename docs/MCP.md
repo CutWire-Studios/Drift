@@ -336,7 +336,7 @@ Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and
 | `speed` | Speed ramps; reading custom fade curves (write them with `set_fade_curve` in `canvas`) |
 | `segmentation` | SAM-style cutout (session or one-shot) |
 | `ai` | Denoise, face detection, auto-reframe, depth estimation for the depth effects (`estimate_depth`, `sample_depth`, `clear_depth`) — see [Depth effects](#depth-effects), add-on install |
-| `audio` | Waveforms, silence, loudness, ducking, beat detection, beat-synced cuts, clip volume |
+| `audio` | Waveforms, silence, loudness, ducking, beat detection, beat-synced cuts, clip volume, 3D sound (`set_clip_spatial`, `set_spatial_audio`) — see [3D sound](#3d-sound) |
 | `scene` | Shot detection, what is in each shot, scene-synced cuts |
 | `ui` | Theme, shortcuts (`list_shortcuts` returns every binding, scope and category plus the keymap presets; `set_shortcut` takes one chord or an array; `reset_shortcuts({preset, keep_overrides})` switches preset), editor preferences, guides |
 | `multicam` | Multi-camera session: set up, switch at the playhead, save |
@@ -378,6 +378,21 @@ Then either drive edits from those exact times, or arm the grid and let snapping
 | `bookmark_beats({unit:"bar"})` | Writes the grid into the project as markers |
 
 `inspect({detail:true}).beats` reports `{active, analysed, bpm, confidence, rangeStart, rangeDuration, n, onsets, gridVisible, onsetsVisible, stale, mode, source}`. `stale` only applies to `mode:"mix"`, where an edit that changes the mix drops the grid; a source grid follows the clips and is never stale. `clear_beat_analysis` hides the grid and its layers but keeps the saved analysis.
+
+### 3D sound
+
+A clip with audio can sound from a place around the listener instead of a left/right pan. `set_clip_spatial({clip, ...})` turns it on and places it; `set_spatial_audio({output?, room?, ears?})` sets how the whole project plays it, and `manage_ears` imports, renames and removes ears.
+
+| Call | Effect |
+|---|---|
+| `set_clip_spatial({clip, enabled, x, y, z, width, room, orbit, orbit_seconds_per_turn, orbit_clockwise, orbit_phase_degrees, at})` | Any subset; omitted parts keep their value. While `enabled` the clip's and its track's pan are not used. One undo step. Fails `unsupported` on a clip with no audio (a video clip whose sound is off), `locked` on a locked track, `bad_args` for a missing change or for mixing the two position forms |
+| `set_clip_spatial({clip, direction, height, distance, ...})` | The same position in the units the inspector shows: `direction` degrees around the listener (0 ahead, positive to the right, ±180 behind), `height` degrees above the ears, `distance` 0.2 to 30 m. Give this form or `x`/`y`/`z`, not both |
+| `set_spatial_audio({output, room, ears})` | `output` is `headphones` (binaural, the default, and what exports bake in) or `speakers` (equal-power panning). `room` is `none`, `smallRoom`, `livingRoom` (the default), `studio`, `hall`, `cathedral` or `outdoors`. `ears` is an id from `ears_sets`: `standard` (the default), `ears1` to `ears5` or an imported set. People hear direction differently, so the user picks the set where front sounds in front; it applies to the whole project and to exports. Each field is one undo step, and the choice is also what the next new project starts with. An unknown id fails `not_found`. Returns `{output, room, ears, ears_sets:[{id, name, imported?}], ears_missing?}`; `ears_missing` means the project's ears are not on this computer (imported elsewhere or removed), so the standard ears play and the id is kept |
+| `manage_ears({action, path, id, name})` | `import` reads a `.sofa` file at `path` (blocks for seconds), keeps a converted copy and chooses it for the project; the same file always gets the same id (`custom-...`), so importing it again restores projects that miss it. `rename` and `remove` take the `id` of imported ears; the built-in ones cannot change (`failed`). Removing the ears a project uses keeps its id and shows `ears_missing`. Returns the `set_spatial_audio` state, plus `id` for an import |
+
+The listener is at the origin facing +z: x is metres to the right, y up, z forward. `width` is the angle between the clip's left and right channel (0 to 180, default 30), `room` how much of the clip reaches the project's room (0 to 2, default 1; the room itself comes from `set_spatial_audio`). An orbit turns the position around the listener, once per `orbit_seconds_per_turn` (0.1 to 3600, default 8) on the clip's own clock.
+
+Without `at` a position, `width` or `room` is the static value, or updates the key under the playhead when that property is already animated (autoKey on counts). With `at` (timeline seconds) it writes keys there: a position always keys `x`, `y` and `z` together. The generic keyframe ops take `spatialX`, `spatialY`, `spatialZ` (metres), `spatialWidth` and `spatialRoomSend`, so `list_keyframes({prop:"spatialX"})` reads them back and `set_keyframes` writes them; values clamp to the property's range. The reply and `inspect({clips:true, detail:true})` show `spatial:{enabled, x, y, z, direction, height, distance, width, room}` (the base position at the playhead, or at `at`), `keyed` (which of `x y z width roomSend` are animated), `orbit` once it differs from its default and `placement` (where the orbit has put the clip) while one runs. A row has no `spatial` while the clip's 3D sound is off and untouched. `inspect` and `audio_summary` carry `spatial_audio:{output, room, ears, ears_sets, ears_missing?}` only when the project's differ from the defaults (headphones, living room, standard ears); the audio summary also marks clips with `spatial:true`.
 
 ### Seeing the footage
 

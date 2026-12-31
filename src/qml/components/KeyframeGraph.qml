@@ -114,6 +114,11 @@ Item {
         case "perspective": return qsTr("Perspective")
         case "opacity": return qsTr("Opacity")
         case "volume": return qsTr("Volume")
+        case "spatialX": return qsTr("Sound left/right")
+        case "spatialY": return qsTr("Sound up/down")
+        case "spatialZ": return qsTr("Sound front/back")
+        case "spatialWidth": return qsTr("Sound width")
+        case "spatialRoomSend": return qsTr("Room amount")
         case "mask.x": return qsTr("Mask X")
         case "mask.y": return qsTr("Mask Y")
         case "mask.w": return qsTr("Mask width")
@@ -175,6 +180,11 @@ Item {
         case "perspective": return "Per"
         case "opacity": return "Op"
         case "volume": return "Vol"
+        case "spatialX": return "SnX"
+        case "spatialY": return "SnY"
+        case "spatialZ": return "SnZ"
+        case "spatialWidth": return "SnW"
+        case "spatialRoomSend": return "Rm"
         case "mask.x": return "MX"
         case "mask.y": return "MY"
         case "mask.w": return "MW"
@@ -196,6 +206,8 @@ Item {
         if ((cameraClip || lightClip) && (id === "scaleX" || id === "scaleY"))
             return false
         if (id === "volume")
+            return clipData.kind === "audio" || clipData.kind === "video"
+        if (id.substring(0, 7) === "spatial")
             return clipData.kind === "audio" || clipData.kind === "video"
         if (id.substring(0, 3) === "fx.")
             return clipData.kind !== "audio" && effectParam(id) !== null

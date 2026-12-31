@@ -864,6 +864,74 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
     return out;
 }
 
+QJsonObject McpController::spatialAudioState() const
+{
+    const ProjectFileController *file = m_app->projectFile();
+    QJsonArray sets;
+    for (const QVariant &entry : file->earsSets()) {
+        const QVariantMap set = entry.toMap();
+        QJsonObject row{{QStringLiteral("id"), set.value(QStringLiteral("id")).toString()},
+                        {QStringLiteral("name"), set.value(QStringLiteral("name")).toString()}};
+        if (!set.value(QStringLiteral("builtin")).toBool())
+            row.insert(QStringLiteral("imported"), true);
+        sets.append(row);
+    }
+    QJsonObject state{{QStringLiteral("output"), file->spatialOutput()},
+                      {QStringLiteral("room"), file->spatialRoom()},
+                      {QStringLiteral("ears"), file->spatialEars()},
+                      {QStringLiteral("ears_sets"), sets}};
+    if (file->spatialEarsMissing())
+        state.insert(QStringLiteral("ears_missing"), true);
+    return state;
+}
+
+QJsonObject McpController::spatialState(int trackIndex, int clipIndex, std::optional<double> atSeconds) const
+{
+    if (!m_app->isValidClipIndex(trackIndex, clipIndex))
+        return {};
+    const drift::Clip &clip = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (!AppController::clipCarriesAudio(clip))
+        return {};
+
+    const drift::TimeUs at = atSeconds ? drift::secondsToUs(*atSeconds) : m_app->m_playheadUs;
+    const drift::TimeUs relative = qBound<drift::TimeUs>(0, at - clip.timelineStart, clip.timelineDuration);
+    const drift::ClipSpatial &spatial = clip.spatial;
+    const drift::SphericalPosition aim = m_app->spatialAimAt(clip, relative);
+    QJsonObject out{
+        {QStringLiteral("id"), clip.id},
+        {QStringLiteral("enabled"), spatial.enabled},
+        {QStringLiteral("x"), round3(drift::spatialValueAt(spatial, drift::kSpatialParams[0], relative))},
+        {QStringLiteral("y"), round3(drift::spatialValueAt(spatial, drift::kSpatialParams[1], relative))},
+        {QStringLiteral("z"), round3(drift::spatialValueAt(spatial, drift::kSpatialParams[2], relative))},
+        {QStringLiteral("direction"), round3(aim.azimuthDegrees)},
+        {QStringLiteral("height"), round3(aim.elevationDegrees)},
+        {QStringLiteral("distance"), round3(aim.distance)},
+        {QStringLiteral("width"), round3(drift::spatialValueAt(spatial, drift::kSpatialParams[3], relative))},
+        {QStringLiteral("room"), round3(drift::spatialValueAt(spatial, drift::kSpatialParams[4], relative))},
+    };
+    QJsonArray keyed;
+    for (const drift::SpatialParam &param : drift::kSpatialParams) {
+        if ((spatial.*param.track).isAnimated())
+            keyed.append(QString::fromLatin1(param.key));
+    }
+    if (!keyed.isEmpty())
+        out.insert(QStringLiteral("keyed"), keyed);
+    if (spatial.orbit != drift::SpatialOrbitMotion{}) {
+        out.insert(QStringLiteral("orbit"),
+                   QJsonObject{{QStringLiteral("enabled"), spatial.orbit.enabled},
+                               {QStringLiteral("secondsPerTurn"), round3(spatial.orbit.secondsPerTurn)},
+                               {QStringLiteral("clockwise"), spatial.orbit.clockwise},
+                               {QStringLiteral("phaseDegrees"), round3(spatial.orbit.phaseDegrees)}});
+    }
+    if (spatial.enabled && spatial.orbit.enabled) {
+        const drift::Vec3 where = drift::clipSpatialPlacementAt(clip, clip.timelineStart + relative).position;
+        out.insert(QStringLiteral("placement"), QJsonObject{{QStringLiteral("x"), round3(where.x)},
+                                                           {QStringLiteral("y"), round3(where.y)},
+                                                           {QStringLiteral("z"), round3(where.z)}});
+    }
+    return out;
+}
+
 QJsonObject McpController::lightState(int trackIndex, int clipIndex, double atSeconds) const
 {
     const drift::Clip &clip = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex);
@@ -1074,6 +1142,11 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                                 transform.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
                         }
                         QVariantMap clipMap = drift::appcontroller_detail::clipViewToVariant(fullClip);
+                        if (track.clips.at(c).spatial != drift::ClipSpatial{}) {
+                            const QJsonObject spatial = spatialState(t, c);
+                            if (!spatial.isEmpty())
+                                clipMap.insert(QStringLiteral("spatial"), spatial.toVariantMap());
+                        }
                         // As the light tools and set_transform name them, not as the inspector does.
                         for (const char *key : {"light", "environment", "castShadow", "lens"}) {
                             if (canvas.contains(QLatin1String(key)))
@@ -1139,6 +1212,10 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
          QJsonObject{{QStringLiteral("active"), m_app->m_exportInProgress},
                      {QStringLiteral("progress"), m_app->m_exportProgress}}},
     };
+    if (m_app->m_project.spatialAudio() != drift::SpatialAudioSettings{}) {
+        extra.insert(QStringLiteral("spatial_audio"),
+                     spatialAudioState());
+    }
     if (m_app->preview()->viewport3dOpen())
         extra.insert(QStringLiteral("look_through"), m_app->preview()->lookThrough());
     if (!m_app->activeSequenceId().isEmpty())
@@ -2053,6 +2130,7 @@ QVector<float> blockingMixedPeaks(const drift::Project &snap, double startSecond
     (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
+        mixer.setSpatialEnabled(false);
         *raw = MediaWaveform::mixedPeaks(
             frames, rate, static_cast<int>(qMin<qint64>(buckets, frames)),
             [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
@@ -2898,6 +2976,7 @@ QJsonObject McpController::waveformForTimeline(double startSeconds, double durSe
     (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
+        mixer.setSpatialEnabled(false);
         const int peakBuckets = static_cast<int>(qMin<qint64>(buckets, frames));
         *raw = MediaWaveform::mixedPeaks(
             frames, rate, peakBuckets,
@@ -3777,6 +3856,8 @@ QJsonObject McpController::audioSummary() const
                 {QStringLiteral("volumeKeys"), clip.volume.keyframes().size()},
                 {QStringLiteral("audioEffects"), clip.audioEffects.size()},
             };
+            if (clip.spatial.enabled)
+                row.insert(QStringLiteral("spatial"), true);
             if (clip.fadeInUs > 0)
                 row.insert(QStringLiteral("fadeIn"), round3(drift::usToSeconds(clip.fadeInUs)));
             if (clip.fadeOutUs > 0)
@@ -3824,6 +3905,10 @@ QJsonObject McpController::audioSummary() const
         {QStringLiteral("tracks"), trackRows},
         {QStringLiteral("beats"), beats},
     };
+    if (m_app->m_project.spatialAudio() != drift::SpatialAudioSettings{}) {
+        reply.insert(QStringLiteral("spatial_audio"),
+                     spatialAudioState());
+    }
     if (!soloed.isEmpty())
         reply.insert(QStringLiteral("soloed"), soloed);
     return ok(reply);
@@ -3850,6 +3935,7 @@ QVector<float> blockingSpeechPeaks(const drift::Project &snap, double startSecon
     (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
+        mixer.setSpatialEnabled(false);
         *raw = MediaWaveform::speechPeaks(
             frames, rate, buckets,
             [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
@@ -3876,6 +3962,7 @@ std::vector<float> blockingMixMono16k(const drift::Project &snap, double startSe
     (void)QtConcurrent::run([snap, startUs, frames, mono, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
+        mixer.setSpatialEnabled(false);
         mono->resize(static_cast<size_t>(frames));
         constexpr int kBlock = 4096;
         std::vector<float> stereo(kBlock * 2);
@@ -4037,6 +4124,7 @@ QJsonObject McpController::waveformImage(const QString &mode, int trackIndex, in
         (void)QtConcurrent::run([snap, startUs, frames, rate, width, spectrogram, out, &loop]() {
             AudioMixer mixer;
             mixer.setProject(&snap);
+            mixer.setSpatialEnabled(false);
             QVector<float> pcm(static_cast<qsizetype>(frames) * 2);
             constexpr int kChunk = 4096;
             for (qint64 done = 0; done < frames; done += kChunk) {
@@ -4429,6 +4517,7 @@ MixedAudio mixAnalysis(const drift::Project &snap, double startSeconds, double d
     const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
     AudioMixer mixer;
     mixer.setProject(&snap);
+    mixer.setSpatialEnabled(wantLoudness);
     mixer.setMasterClipEnabled(false);
     const auto fill = [&](float *dst, qint64 offset, int maxFrames) {
         const int n = static_cast<int>(qMin<qint64>(maxFrames, frames - offset));

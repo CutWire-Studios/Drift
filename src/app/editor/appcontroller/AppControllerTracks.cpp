@@ -2212,6 +2212,7 @@ QList<double> AppController::subtitleWaveformPeaks(double startSeconds, double d
             if (frames > 0) {
                 AudioMixer mixer;
                 mixer.setProject(&snap);
+                mixer.setSpatialEnabled(false);
                 // Never ask for more buckets than PCM frames — extras would be empty.
                 const int peakBuckets = static_cast<int>(qMin<qint64>(buckets, frames));
                 // Mixed a window at a time. The lane spans every A/V clip on the timeline, so

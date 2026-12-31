@@ -122,6 +122,13 @@ public:
     QVariantMap compactClip(int trackIndex, int clipIndex, bool includeCanvas = true) const;
     // A light clip's settings and pose at a time, with keys and fades, in the light's own space.
     QJsonObject lightState(int trackIndex, int clipIndex, double atSeconds) const;
+    // A clip's 3D sound at a timeline time (the playhead when `atSeconds` is empty): the state as
+    // set_clip_spatial takes it, in x/y/z and in direction/height/distance. The base position; where
+    // an orbit has turned it is `placement`. Empty for a clip that has no audio.
+    // The project's 3D sound settings: output, room, the chosen ears, the ears there are, and whether the
+    // chosen ones are missing (they sound like the standard ears).
+    QJsonObject spatialAudioState() const;
+    QJsonObject spatialState(int trackIndex, int clipIndex, std::optional<double> atSeconds = std::nullopt) const;
     // A camera clip's lens at a time, as get_camera_state and the clip replies report it, project px.
     QJsonObject lensState(int trackIndex, int clipIndex, double atSeconds) const;
     QJsonObject environmentState(int trackIndex, int clipIndex, double atSeconds) const;

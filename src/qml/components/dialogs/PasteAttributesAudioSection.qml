@@ -23,6 +23,14 @@ Column {
     }
 
     ThemedCheckBox {
+        width: parent.width
+        text: qsTr("3D Sound (position, motion, room)")
+        checked: dialog.pasteSpatial
+        enabled: dialog.clipAttrs.hasSpatial === true
+        onToggled: dialog.pasteSpatial = checked
+    }
+
+    ThemedCheckBox {
         id: audioEffectsCheck
         width: parent.width
         text: {

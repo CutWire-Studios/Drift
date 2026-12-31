@@ -27,7 +27,7 @@ namespace {
 
 const glz::schema kAnimProp{.description =
     "Animated property: positionX, positionY, scaleX, scaleY, rotation, rotationX, rotationY, z, anchorX, anchorY, anchorZ, perspective, "
-    "opacity, volume, fx.<effectIndex>.<paramKey>, afx.<audioEffectIndex>.<paramKey> "
+    "opacity, volume, a clip's 3D sound spatialX, spatialY, spatialZ (metres), spatialWidth (degrees), spatialRoomSend (0..2), fx.<effectIndex>.<paramKey>, afx.<audioEffectIndex>.<paramKey> "
     "(e.g. fx.0.amount), mask.<x|y|w|h|rotation|feather|roundness>, or on a text/subtitle clip text.<key> with "
     "key one of pixelSize, letterSpacing, lineHeight, boxPadding, pathBend, or a shading layer field "
     "text.layer.<layerId>.<opacity|offsetX|offsetY|blur|width|spread|trimStart|trimEnd|dashOffset|"

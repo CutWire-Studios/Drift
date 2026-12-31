@@ -263,20 +263,24 @@ class ThemeGroupAudioInspector : public QObject
 {
     Q_OBJECT
     QML_ANONYMOUS
+    Q_PROPERTY(QColor error READ error NOTIFY changed FINAL)
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
     Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
     Q_PROPERTY(QColor rule READ rule NOTIFY changed FINAL)
     Q_PROPERTY(qreal ruleOpacity READ ruleOpacity NOTIFY changed FINAL)
     Q_PROPERTY(qreal ruleWidth READ ruleWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor warning READ warning NOTIFY changed FINAL)
 
 public:
     explicit ThemeGroupAudioInspector(QObject *parent);
 
+    QColor error() const { return m_error; }
     QColor foreground() const { return m_foreground; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
     QColor rule() const { return m_rule; }
     qreal ruleOpacity() const { return m_ruleOpacity; }
     qreal ruleWidth() const { return m_ruleWidth; }
+    QColor warning() const { return m_warning; }
 
     // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
@@ -286,11 +290,13 @@ signals:
     void changed();
 
 private:
+    QColor m_error;
     QColor m_foreground;
     QColor m_foregroundMuted;
     QColor m_rule;
     qreal m_ruleOpacity = 0;
     qreal m_ruleWidth = 0;
+    QColor m_warning;
 };
 
 class ThemeGroupCaptureBar : public QObject

@@ -633,6 +633,10 @@ ThemedDialog {
                 onToggled: root.useBakes = checked
             }
 
+            ExportDialogSpatialRow {
+                available: !root.isGifExport
+            }
+
             ExportDialogVideoSection {
                 id: videoSection
                 dialog: root

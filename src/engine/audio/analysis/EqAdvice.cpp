@@ -175,6 +175,7 @@ LongTermSpectrum measureClipSpectrum(Project &project, const QString &clipId, Ti
     AudioMixer mixer;
     mixer.setProject(&project);
     mixer.setMasterClipEnabled(false);
+    mixer.setSpatialEnabled(false);
     // Decode cursors of its own, so playback can carry on meanwhile.
     mixer.setNesting(qHash(QStringLiteral("eq-advice")), 0);
 

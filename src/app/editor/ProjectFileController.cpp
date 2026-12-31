@@ -22,6 +22,7 @@
 #include "engine/addons/AddonRegistry.h"
 #include "app/editor/AppControllerDetail.h"
 #include "engine/decode/probe/MediaProbe.h"
+#include "engine/audio/spatial/EarLibrary.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/packages/animations/AnimationCatalog.h"
@@ -56,6 +57,7 @@
 #include <QJsonValue>
 #include <QPointer>
 #include <QSettings>
+#include <QTemporaryFile>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUuid>
@@ -84,6 +86,7 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
     , m_app(app)
     , m_sessionId(drift::RecoveryStore::newSessionId())
 {
+    m_earLibrary = &drift::EarLibrary::instance();
     m_folder = new ProjectFolderController(this, this);
     // The state a fresh controller starts clean in, until the first save, load or new project.
     m_savedProject = std::make_shared<const drift::Project>(m_app->m_project);
@@ -97,6 +100,12 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
         m_packages.followId(m_app->m_project.id());
         if (activeProceduralProject() != before)
             emit packagesChanged();
+        const int spatialClips = spatialClipCount();
+        if (m_announcedSpatial != m_app->m_project.spatialAudio() || m_announcedSpatialClips != spatialClips) {
+            m_announcedSpatial = m_app->m_project.spatialAudio();
+            m_announcedSpatialClips = spatialClips;
+            emit spatialAudioChanged();
+        }
         const QSize size(projectWidth(), projectHeight());
         const int fps = projectFps();
         if (size == m_announcedSize && fps == m_announcedFps)
@@ -489,6 +498,159 @@ void ProjectFileController::setBackground(const drift::ProjectBackground &backgr
     emit backgroundChanged();
     m_app->emitPreviewFrame();
 }
+
+QString ProjectFileController::spatialOutput() const
+{
+    return drift::spatialOutputToString(m_app->m_project.spatialAudio().output);
+}
+
+QString ProjectFileController::spatialRoom() const
+{
+    return drift::spatialRoomPresetToString(m_app->m_project.spatialAudio().room);
+}
+
+int ProjectFileController::spatialClipCount() const
+{
+    int count = 0;
+    for (const drift::Track &track : m_app->m_project.tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            if (clip.enabled && clip.spatial.enabled && AppController::clipCarriesAudio(clip))
+                ++count;
+        }
+    }
+    return count;
+}
+
+void ProjectFileController::setSpatialOutput(const QString &output)
+{
+    const drift::SpatialOutput parsed = drift::spatialOutputFromString(output);
+    if (drift::spatialOutputToString(parsed) != output)
+        return;
+    drift::SpatialAudioSettings settings = m_app->m_project.spatialAudio();
+    if (settings.output == parsed)
+        return;
+    const drift::Project before = m_app->m_project;
+    settings.output = parsed;
+    m_app->m_project.setSpatialAudio(settings);
+    m_app->pushProjectEdit(before, tr("Listening mode"));
+    m_app->finishEdit(tr("Listening mode updated"));
+}
+
+void ProjectFileController::setSpatialRoom(const QString &room)
+{
+    const drift::SpatialRoomPreset parsed = drift::spatialRoomPresetFromString(room);
+    if (drift::spatialRoomPresetToString(parsed) != room)
+        return;
+    drift::SpatialAudioSettings settings = m_app->m_project.spatialAudio();
+    if (settings.room == parsed)
+        return;
+    const drift::Project before = m_app->m_project;
+    settings.room = parsed;
+    m_app->m_project.setSpatialAudio(settings);
+    m_app->pushProjectEdit(before, tr("Room"));
+    m_app->finishEdit(tr("Room updated"));
+}
+
+QVariantList ProjectFileController::earsSets() const
+{
+    QVariantList sets;
+    for (const drift::EarSet &set : m_earLibrary->list()) {
+        sets.append(QVariantMap{{QStringLiteral("id"), set.id},
+                                {QStringLiteral("name"), set.name},
+                                {QStringLiteral("builtin"), set.builtin}});
+    }
+    return sets;
+}
+
+QString ProjectFileController::spatialEars() const
+{
+    return m_app->m_project.spatialAudio().ears;
+}
+
+bool ProjectFileController::spatialEarsMissing() const
+{
+    return !m_earLibrary->contains(spatialEars());
+}
+
+bool ProjectFileController::spatialEarsImported() const
+{
+    const QString id = spatialEars();
+    for (const drift::EarSet &set : m_earLibrary->list()) {
+        if (set.id == id)
+            return !set.builtin;
+    }
+    return false;
+}
+
+bool ProjectFileController::setSpatialEars(const QString &id)
+{
+    if (!m_earLibrary->contains(id))
+        return false;
+    QSettings().setValue(QStringLiteral("spatial/ears"), id);
+    drift::SpatialAudioSettings settings = m_app->m_project.spatialAudio();
+    if (settings.ears == id)
+        return true;
+    const drift::Project before = m_app->m_project;
+    settings.ears = id;
+    m_app->m_project.setSpatialAudio(settings);
+    m_app->pushProjectEdit(before, tr("Ears"));
+    m_app->finishEdit(tr("Ears updated"));
+    return true;
+}
+
+void ProjectFileController::importEars(const QUrl &url, const QString &name)
+{
+    if (m_earsImporting)
+        return;
+    m_earsImporting = true;
+    m_earsError.clear();
+    earsChanged();
+    drift::EarLibrary *library = m_earLibrary;
+    auto *watcher = new QFutureWatcher<Expected<drift::EarSet>>(this);
+    connect(watcher, &QFutureWatcher<Expected<drift::EarSet>>::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        const Expected<drift::EarSet> result = watcher->result();
+        m_earsImporting = false;
+        QString id;
+        if (result) {
+            id = result->id;
+            setSpatialEars(id);
+        } else {
+            m_earsError = result.error();
+        }
+        earsChanged();
+        emit earsImportFinished(id, m_earsError);
+    });
+    watcher->setFuture(QtConcurrent::run([library, url, name]() -> Expected<drift::EarSet> {
+        if (!AndroidUri::isContentUri(url))
+            return library->import(url.toLocalFile(), name);
+        // The importer reads a path, which a content:// document does not have.
+        const std::unique_ptr<QFile> source = AndroidUri::openForRead(url);
+        QTemporaryFile copy;
+        if (!source || !copy.open() || copy.write(source->readAll()) < 0 || !copy.flush()) {
+            return std::unexpected(
+                QCoreApplication::translate("ProjectFileController", "Could not open that file."));
+        }
+        return library->import(copy.fileName(), name.isEmpty() ? QFileInfo(AndroidUri::displayName(url)).completeBaseName() : name);
+    }));
+}
+
+bool ProjectFileController::renameEars(const QString &id, const QString &name)
+{
+    const Expected<> result = m_earLibrary->rename(id, name);
+    m_earsError = result ? QString() : result.error();
+    earsChanged();
+    return result.has_value();
+}
+
+bool ProjectFileController::removeEars(const QString &id)
+{
+    const Expected<> result = m_earLibrary->remove(id);
+    m_earsError = result ? QString() : result.error();
+    earsChanged();
+    return result.has_value();
+}
+
 ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embedSource) const
 {
     SaveCapture capture;
@@ -1892,6 +2054,14 @@ void ProjectFileController::newProject(bool silent)
     refreshSceneCode(/*opened=*/true);
     emit packagesOpened();
     m_app->m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
+    {
+        const QString ears = QSettings().value(QStringLiteral("spatial/ears")).toString();
+        if (m_earLibrary->contains(ears)) {
+            drift::SpatialAudioSettings settings = m_app->m_project.spatialAudio();
+            settings.ears = ears;
+            m_app->m_project.setSpatialAudio(settings);
+        }
+    }
     m_embeddedSources.clear();
     takeLoadOutcome({}, {});
     if (m_app->m_assetLibrary)

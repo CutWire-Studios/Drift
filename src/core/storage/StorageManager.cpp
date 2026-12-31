@@ -107,6 +107,7 @@ constexpr std::array<LocationInfo, size_t(Location::Count_)> kTable{{
     {Location::TextStyles, A, "text-styles", Od},
     {Location::TitleTemplates, A, "title-templates", Od},
     {Location::TextAnimations, A, "text-animations", Od},
+    {Location::Ears, A, "ears", Od},
 
     {Location::Logs, L, "logs", Od},
     {Location::Crashes, L, "crashes", Od},

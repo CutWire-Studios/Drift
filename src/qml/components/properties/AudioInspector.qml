@@ -14,6 +14,8 @@ Item {
     readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Read straight from a media file: stream choice, denoise and transcription need one.
     readonly property bool fileAudio: (clipKind === "audio" || clipKind === "video") && clipData.sequenceId === ""
+    // While 3D sound is on it places the clip and replaces the pan.
+    readonly property bool spatialOn: EditorState.selectedClipSpatial.available && EditorState.selectedClipSpatial.enabled
     readonly property var propVolume: { "key": "volume", "label": qsTr("Volume"), "def": 1.0, "decimals": 2 }
 
     // "Recommended" packs by display width like openai-whisper does; the numbered entries cap
@@ -72,6 +74,8 @@ Item {
             id: panSection
             width: parent.width
             spacing: Theme.spacingSm
+            enabled: !root.spatialOn
+            opacity: enabled ? 1 : 0.5
 
             readonly property real panValue: {
                 Reactive.dependsOn(root.clipDataRevision)
@@ -166,6 +170,20 @@ Item {
                 onClicked: EditorState.setClipPan(
                                EditorState.selectedTrack, EditorState.selectedClip, 0)
             }
+        }
+
+        Text {
+            visible: root.spatialOn
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("Pan is off while 3D sound is on.")
+            color: Theme.c.audioInspector.foregroundMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
+        }
+
+        AudioInspectorSpatialSection {
+            id: audioSpatialSection
         }
 
         // ----- Audio Track Selection (Multi-Track) -------------------------

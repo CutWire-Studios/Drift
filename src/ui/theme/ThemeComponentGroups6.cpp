@@ -251,22 +251,26 @@ ThemeGroupAudioInspector::ThemeGroupAudioInspector(QObject *parent)
 QStringList ThemeGroupAudioInspector::keys() const
 {
     return {
+        QStringLiteral("error"),
         QStringLiteral("foreground"),
         QStringLiteral("foregroundMuted"),
         QStringLiteral("rule"),
         QStringLiteral("ruleOpacity"),
         QStringLiteral("ruleWidth"),
+        QStringLiteral("warning"),
     };
 }
 
 void ThemeGroupAudioInspector::load(const QVariantMap &group)
 {
     bool dirty = false;
+    dirty |= assign(m_error, group.value(QStringLiteral("error")));
     dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
     dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
     dirty |= assign(m_rule, group.value(QStringLiteral("rule")));
     dirty |= assign(m_ruleOpacity, group.value(QStringLiteral("ruleOpacity")));
     dirty |= assign(m_ruleWidth, group.value(QStringLiteral("ruleWidth")));
+    dirty |= assign(m_warning, group.value(QStringLiteral("warning")));
     if (dirty)
         emit changed();
 }

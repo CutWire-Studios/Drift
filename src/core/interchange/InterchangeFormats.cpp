@@ -237,7 +237,7 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
                 || !clip.scaleX.isEmpty() || !clip.scaleY.isEmpty() || !clip.rotation.isEmpty()
                 || !clip.rotationX.isEmpty() || !clip.rotationY.isEmpty() || !clip.positionZ.isEmpty()
                 || !clip.perspective.isEmpty() || !clip.anchorX.isEmpty() || !clip.anchorY.isEmpty()
-                || !clip.anchorZ.isEmpty() || !clip.volume.isEmpty())
+                || !clip.anchorZ.isEmpty() || !clip.volume.isEmpty() || clip.spatial.enabled)
                 drop("keyframes", QT_TRANSLATE_NOOP("Interchange", "Keyframes are not written."), clip.name, clip.timelineStart);
         }
 

@@ -31,6 +31,27 @@ struct glz::meta<drift::mcp::SilenceMethod>
 };
 
 template <>
+struct glz::meta<drift::mcp::SpatialOutputName>
+{
+    using enum drift::mcp::SpatialOutputName;
+    static constexpr auto value = glz::enumerate(headphones, speakers);
+};
+
+template <>
+struct glz::meta<drift::mcp::EarsAction>
+{
+    using enum drift::mcp::EarsAction;
+    static constexpr auto value = glz::enumerate("import", import_, "rename", rename, "remove", remove);
+};
+
+template <>
+struct glz::meta<drift::mcp::SpatialRoomName>
+{
+    using enum drift::mcp::SpatialRoomName;
+    static constexpr auto value = glz::enumerate(none, smallRoom, livingRoom, studio, hall, cathedral, outdoors);
+};
+
+template <>
 struct glz::meta<drift::mcp::SheetReturn>
 {
     using enum drift::mcp::SheetReturn;
@@ -174,6 +195,48 @@ struct glz::json_schema<drift::mcp::SetVolumeArgs>
     schema index = drift::mcp::kClipRefIndex;
     schema value{.description = "Volume (1 = unity, 2 = mixer maximum)", .minimum = 0.0, .maximum = 2.0};
     schema at{.description = "Timeline seconds for a keyframe; omit to set the level (see the description for an animated clip)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetClipSpatialArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema enabled{.description = "Turn the clip's 3D sound on or off. While on it replaces the clip's and the track's pan"};
+    schema x{.description = "Metres to the right of the listener (negative: left)", .minimum = -100.0, .maximum = 100.0};
+    schema y{.description = "Metres above the ears (negative: below)", .minimum = -100.0, .maximum = 100.0};
+    schema z{.description = "Metres in front of the listener (negative: behind)", .minimum = -100.0, .maximum = 100.0};
+    schema direction{.description = "Degrees around the listener: 0 ahead, positive to the right, +-180 behind. Use with height and distance instead of x/y/z",
+                     .minimum = -180.0, .maximum = 180.0};
+    schema height{.description = "Degrees above the ears (negative: below), -90 to 90", .minimum = -90.0, .maximum = 90.0};
+    schema distance{.description = "Metres from the listener", .minimum = 0.2, .maximum = 30.0};
+    schema width{.description = "Degrees between the clip's left and right channel, 0 plays both from one point (default 30)",
+                 .minimum = 0.0, .maximum = 180.0};
+    schema room{.description = "How much of the clip reaches the project's room, 0 none, 1 default (set_spatial_audio picks the room)",
+                .minimum = 0.0, .maximum = 2.0};
+    schema orbit{.description = "Circle the listener around the vertical axis, at the clip's position and distance"};
+    schema orbit_seconds_per_turn{.description = "Seconds for one full turn, default 8", .minimum = 0.1, .maximum = 3600.0};
+    schema orbit_clockwise{.description = "Turn clockwise seen from above (front, right, back, left), default true"};
+    schema orbit_phase_degrees{.description = "How far the orbit has turned where the clip starts"};
+    schema at{.description = "TIMELINE seconds: write keyframes there for the position, width and room instead of setting them"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetSpatialAudioArgs>
+{
+    schema output{.description = "How 3D sound is heard: headphones (binaural, the default) or speakers"};
+    schema room{.description = "The room every clip with 3D sound sits in"};
+    schema ears{.description = "Id of the ears (head model) to hear it through, from ears_sets: standard, ears1..ears5 or an imported one"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ManageEarsArgs>
+{
+    schema action{.description = "import a SOFA file as new ears (and choose them), rename or remove imported ears"};
+    schema path{.description = "import: absolute path of a .sofa file"};
+    schema id{.description = "rename, remove: id of imported ears (custom-...)"};
+    schema name{.description = "rename: the new name; import: the name to give (default: the file's)"};
 };
 
 template <>
@@ -520,6 +583,45 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .description = "Shift the clip's whole volume (every key) by gain_db decibels; keys clamp to 0..2. "
                        "Unlike set_volume this keeps the shape of a keyframed curve, the same as dragging the "
                        "volume line on the timeline. Returns {id, volume} with the volume at the clip's start.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetClipSpatial>({
+        .name = "set_clip_spatial",
+        .toolbox = "audio",
+        .when = "Place a clip's sound around the listener (3D sound)",
+        .description = "Turn on and place a clip's 3D sound. The listener is at the origin facing +z; x right, y up, z "
+                       "forward, in metres. Give the position as x/y/z OR as direction (degrees, 0 ahead, + right), "
+                       "height (degrees above the ears) and distance (0.2..30 m), not both; omitted parts keep their "
+                       "value. width is the angle between the clip's left and right channel, room how much of it reaches "
+                       "the room set by set_spatial_audio, orbit_* turn the position around the listener. Without `at` "
+                       "this sets the static value, or updates the key under the playhead when the clip is animated "
+                       "(autoKey on counts); with `at` (TIMELINE seconds) it writes keys at that time, all of x, y and "
+                       "z when the position is given. While enabled it replaces the clip's and the track's pan. Works "
+                       "on audio clips and video clips that have audio. Headphones mode (the default) is baked into "
+                       "exports and sounds right only on headphones. Read keys back with list_keyframes({prop:\"spatialX\"}) "
+                       "(spatialY, spatialZ, spatialWidth, spatialRoomSend). Returns the clip's spatial state. One undo step.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetSpatialAudio>({
+        .name = "set_spatial_audio",
+        .toolbox = "audio",
+        .when = "Choose headphones or speakers, the room and the ears for 3D sound",
+        .description = "Set how the project plays 3D sound, the same for every clip: output headphones (binaural, the "
+                       "default; baked into exports) or speakers (equal-power panning), room none, smallRoom, "
+                       "livingRoom (the default), studio, hall, cathedral or outdoors, and ears, the head the headphones "
+                       "mode is heard through (an id from ears_sets; people hear direction differently, so the user "
+                       "picks the set where front sounds in front). At least one field is required; omitted fields "
+                       "keep their value. Returns {output, room, ears, ears_sets, ears_missing?}; ears_missing means "
+                       "the project's ears are not on this computer and the standard ones play. One undo step per field.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opManageEars>({
+        .name = "manage_ears",
+        .toolbox = "audio",
+        .when = "Import, rename or remove ears (SOFA head models)",
+        .description = "import reads a .sofa file (BLOCKS for seconds), keeps a converted copy, and chooses it for the "
+                       "project, the same file always getting the same id. rename and remove take the id of imported "
+                       "ears; the built-in ones cannot change. Removing the ears the project uses keeps its id, "
+                       "ears_missing shows and the standard ears play until they are imported again. Returns the "
+                       "set_spatial_audio state, plus id for an import.",
+        .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opClearBeatAnalysis>({
         .name = "clear_beat_analysis",

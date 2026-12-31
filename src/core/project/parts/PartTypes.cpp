@@ -9,8 +9,11 @@ namespace drift::parts {
 
 namespace {
 
-// 2 adds audioEffectsRing and audioEffectsBypassed, which default when absent.
+// 2 adds audioEffectsRing, audioEffectsBypassed and spatial, which default when absent.
 void migrateAudioTo2(QJsonObject &) {}
+
+// 2 adds spatialAudio, which defaults when absent.
+void migrateProjectTo2(QJsonObject &) {}
 
 PartTable buildTable()
 {
@@ -22,6 +25,8 @@ PartTable buildTable()
         table.append(type);
     };
     add("project", true);
+    table.last().version = 2;
+    table.last().migrations = {migrateProjectTo2};
     add("track", true);
     // Its tracks have no place without it.
     add("sequence", true);
@@ -80,7 +85,7 @@ const QList<ClipFeature> &clipFeatures()
                "motionBlur"})},
         {QStringLiteral("speed"), list({"speed", "speedCurve", "preservePitch", "reverse", "loop", "loopOffsetUs"})},
         {QStringLiteral("audio"), list({"volume", "pan", "audioEffects", "audioEffectsRing", "audioEffectsBypassed", "audioStreamIndex",
-               "suppressEmbeddedAudio"})},
+               "suppressEmbeddedAudio", "spatial"})},
         {QStringLiteral("fades"),
          list({"fadeInUs", "fadeInCurve", "fadeInShape", "fadeOutUs", "fadeOutCurve", "fadeOutShape", "audioFadeInUs",
                "audioFadeOutUs", "animIn", "animOut"})},

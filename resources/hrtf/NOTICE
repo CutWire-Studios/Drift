@@ -1,0 +1,29 @@
+SADIE II head-related transfer functions for Drift
+
+The .hrtf files are derived from the SADIE II Database, release v2-2 (2024-06-18), files
+<subject>_48K_24bit_256tap_FIR_SOFA.sofa:
+
+  sadie2_ku100.hrtf   "Standard", subject D1, a Neumann KU100 dummy head
+  sadie2_h6.hrtf      "Ears 1", subject H6, a person
+  sadie2_h7.hrtf      "Ears 2", subject H7, a person
+  sadie2_h11.hrtf     "Ears 3", subject H11, a person
+  sadie2_h18.hrtf     "Ears 4", subject H18, a person
+  sadie2_h19.hrtf     "Ears 5", subject H19, a person
+
+  https://www.york.ac.uk/sadie-project/database.html
+  https://doi.org/10.5281/zenodo.12092466
+
+Copyright 2018, University of York (Cal Armstrong, Lewis Thresh and Gavin Kearney, AudioLab,
+Department of Electronic Engineering). Licensed under the Apache License, Version 2.0. A copy of
+the license is in LICENSE-APACHE-2.0 next to this file.
+
+The database asks to be referenced whenever it is used in original or modified form:
+
+  C. Armstrong, L. Thresh, D. Murphy and G. Kearney, "A Perceptual Evaluation of Individual and
+  Non-Individual HRTFs: A Case Study of the SADIE II Database", Applied Sciences 8(11), 2029, 2018.
+  https://doi.org/10.3390/app8112029
+
+Modified by Drift. sadie2_ku100.hrtf with scripts/audio/bake_hrtf.py: reduced to 706 directions and
+made left/right symmetric. The others with tools/bakeears.cpp: reduced to 512 directions, and what
+little colour all directions still shared taken out. All: converted to 128-tap minimum-phase filters
+with separate arrival times, scaled, and stored as 16-bit integers in a new container.

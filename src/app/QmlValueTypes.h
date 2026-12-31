@@ -2836,6 +2836,13 @@ struct ClipKeyframesViewQml
     QML_VALUE_TYPE(clipKeyframesView)
 };
 
+struct SpatialClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SpatialClipView)
+    QML_VALUE_TYPE(spatialClipView)
+};
+
 struct ProceduralClipViewQml
 {
     Q_GADGET

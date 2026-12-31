@@ -63,6 +63,10 @@ const QHash<QString, QJsonValue> &richValues()
         const QJsonObject in = object(R"({
             "opacity": {"keyframes": [{"timeUs": 0, "value": 0}, {"timeUs": 400000, "value": 0.8}]},
             "volume": {"keyframes": [{"timeUs": 0, "value": 0.5}]},
+            "spatial": {"enabled": true, "x": {"keyframes": [{"timeUs": 0, "value": -2}, {"timeUs": 500000, "value": 2}]},
+                        "y": {"keyframes": [], "value": 0.5}, "z": {"keyframes": [], "value": 3},
+                        "width": {"keyframes": [], "value": 45}, "roomSend": {"keyframes": [], "value": 0.25},
+                        "orbit": {"clockwise": false, "enabled": true, "phaseDegrees": 90, "secondsPerTurn": 4}},
             "blendMode": "multiply",
             "effects": [{"catalogId": "adjust.contrast", "parameters": {"contrast": 1.5}}],
             "audioEffects": [{"catalogId": "audio.gain", "parameters": {"gain": 2}}],
@@ -160,6 +164,9 @@ Project buildRichProject()
         {QStringLiteral("createdAt"), QStringLiteral("2026-01-02T03:04:05.000Z")},
         {QStringLiteral("modifiedAt"), QStringLiteral("2026-01-02T03:04:06.000Z")},
         {QStringLiteral("fps"), 25},
+        {QStringLiteral("spatialAudio"), QJsonObject{{QStringLiteral("ears"), QStringLiteral("custom-0123456789abcdef")},
+                                                     {QStringLiteral("output"), QStringLiteral("speakers")},
+                                                     {QStringLiteral("room"), QStringLiteral("livingRoom")}}},
         {QStringLiteral("workAreaInUs"), 100},
         {QStringLiteral("workAreaOutUs"), 5000000},
         {QStringLiteral("teleprompterScript"), QStringLiteral("say it")},
@@ -300,6 +307,7 @@ private slots:
     void prunesDefaultFeatures();
     void olderVersionIsMigrated();
     void audioVersionTwo();
+    void projectVersionTwo();
     void sameVersionIsReadStrictly();
     void newerPartsAreToleratedSkippedOrRefused();
     void unknownClipTypeBecomesAPlaceholder();
@@ -1089,7 +1097,7 @@ void TestSaveParts::readsFrozenParts()
 
 void TestSaveParts::audioVersionTwo()
 {
-    // Version 1 knew nothing of the tail and the bypass: they load at their defaults.
+    // Version 1 knew nothing of the tail, the bypass and 3D sound: they load at their defaults.
     const QString path = kVideo + QStringLiteral("audio.json");
     const auto old = readParts(readDir(kData + QStringLiteral("v1")));
     QVERIFY(old.has_value());
@@ -1101,6 +1109,7 @@ void TestSaveParts::audioVersionTwo()
                 ++seen;
                 QVERIFY(clip.audioEffectsRing);
                 QVERIFY(!clip.audioEffectsBypassed);
+                QVERIFY(clip.spatial == ClipSpatial{});
             }
         }
     });
@@ -1117,6 +1126,40 @@ void TestSaveParts::audioVersionTwo()
     const Clip &clip = loaded->project.tracks().first().clips.first();
     QVERIFY(!clip.audioEffectsRing);
     QVERIFY(clip.audioEffectsBypassed);
+    QVERIFY(clip.spatial.enabled);
+    QCOMPARE(clip.spatial.x.evaluateAt(250000), 0.0);
+    QCOMPARE(clip.spatial.y.staticValue(), 0.5);
+    QCOMPARE(clip.spatial.z.staticValue(), 3.0);
+    QCOMPARE(clip.spatial.width.staticValue(), 45.0);
+    QCOMPARE(clip.spatial.roomSend.staticValue(), 0.25);
+    QVERIFY((clip.spatial.orbit == SpatialOrbitMotion{true, 4.0, false, 90.0}));
+}
+
+void TestSaveParts::projectVersionTwo()
+{
+    // Version 1 had no 3D sound settings.
+    const auto old = readParts(readDir(kData + QStringLiteral("v1")));
+    QVERIFY(old.has_value());
+    QVERIFY(old->project.spatialAudio() == SpatialAudioSettings{});
+    QCOMPARE(old->project.spatialAudio().output, SpatialOutput::Binaural);
+    QCOMPARE(old->project.spatialAudio().room, SpatialRoomPreset::LivingRoom);
+    QCOMPARE(old->project.spatialAudio().ears, QStringLiteral("standard"));
+
+    // What this build writes and reads for version 2. Never change the fixture.
+    QFile file(kData + QStringLiteral("project.v2.json"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const PartSet files = writeParts(richProject(), {});
+    QCOMPARE(files.value(QStringLiteral("project.json")), file.readAll());
+    const auto loaded = readParts(files);
+    QVERIFY(loaded.has_value());
+    QCOMPARE(loaded->project.spatialAudio().output, SpatialOutput::Speakers);
+    QCOMPARE(loaded->project.spatialAudio().room, SpatialRoomPreset::LivingRoom);
+    // Ears this computer does not have stay in the project.
+    QCOMPARE(loaded->project.spatialAudio().ears, QStringLiteral("custom-0123456789abcdef"));
+
+    Project same = loaded->project;
+    same.setSpatialAudio({});
+    QCOMPARE(diffProjects(loaded->project, same).settings, QStringList{QStringLiteral("spatial_audio")});
 }
 
 void TestSaveParts::readsLegacySample()

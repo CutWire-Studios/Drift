@@ -94,6 +94,7 @@ Timeline prepare(const QJsonArray &tracks, const QString &projectId, QHash<QStri
         QStringLiteral("audioFadeInUs"), QStringLiteral("audioFadeOutUs"),
         QStringLiteral("audioStreamIndex"), QStringLiteral("suppressEmbeddedAudio"),
         QStringLiteral("audioEffectsRing"), QStringLiteral("audioEffectsBypassed"),
+        QStringLiteral("spatial"),
         QStringLiteral("linkId"),        QStringLiteral("linkLoose"),
     };
 

@@ -172,6 +172,7 @@ QJsonObject defaultClipJson(const QString &type, const QString &adjustmentKind)
     out.insert(QStringLiteral("preservePitch"), clip.preservePitch);
     out.insert(QStringLiteral("audioEffectsRing"), clip.audioEffectsRing);
     out.insert(QStringLiteral("audioEffectsBypassed"), clip.audioEffectsBypassed);
+    out.insert(QStringLiteral("spatial"), written(clip.spatial));
     out.insert(QStringLiteral("audioFadeInUs"), written(clip.audioFadeInUs));
     out.insert(QStringLiteral("audioFadeOutUs"), written(clip.audioFadeOutUs));
     out.insert(QStringLiteral("frameW"), written(clip.frameW));

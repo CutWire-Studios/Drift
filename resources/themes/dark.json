@@ -2119,11 +2119,13 @@
       "foregroundMuted": "$semantic.mutedForeground"
     },
     "audioInspector": {
+      "error": "$semantic.destructive",
       "foreground": "$semantic.panel.foreground",
       "foregroundMuted": "$semantic.mutedForeground",
       "rule": "$semantic.panel.border",
       "ruleOpacity": 0.5,
-      "ruleWidth": "$metrics.borderWidth"
+      "ruleWidth": "$metrics.borderWidth",
+      "warning": "$semantic.warning"
     },
     "blendingInspector": {
       "foreground": "$semantic.panel.foreground",

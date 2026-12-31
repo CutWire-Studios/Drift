@@ -1151,7 +1151,7 @@ void attachChapters(AVFormatContext *fmt, const drift::Project &project,
     resolveExportRange(project, settings, &rangeStartUs, &rangeEndUs, &error);
     if (rangeEndUs <= rangeStartUs)
         return std::unexpected(error);
-    // A whole project goes on until its reverbs and echoes have died away. An explicit range does
+    // A whole project goes on until its reverbs, echoes and room have died away. An explicit range does
     // not: the farm renders the sound of a video that way, and it has to end with the picture.
     const bool wholeProject = settings.startUs == 0 && settings.endUs == 0;
     const drift::TimeUs durationUs =
@@ -1251,6 +1251,7 @@ void attachChapters(AVFormatContext *fmt, const drift::Project &project,
 
         AudioMixer mixer;
         mixer.setProject(&project);
+        mixer.primeSpatialRoom(rangeStartUs, sampleRate);
 
         std::vector<float> audioBuffer;
         int64_t audioSamplesGenerated = 0;
@@ -2529,8 +2530,10 @@ Expected<> Exporter::run(const drift::Project &source, const ExportSettings &set
             bakeRelease.pool = settings.bakes;
         }
         AudioMixer mixer;
-        if (!sink)
+        if (!sink) {
             mixer.setProject(&project);
+            mixer.primeSpatialRoom(rangeStartUs, sampleRate);
+        }
 
         std::vector<float> audioBuffer;
         int64_t audioSamplesGenerated = 0;

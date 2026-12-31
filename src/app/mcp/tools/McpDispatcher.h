@@ -616,6 +616,9 @@ private:
     QJsonObject opAutoCutToBeat(const AutoCutToBeatArgs &args);
     QJsonObject opSetVolume(const SetVolumeArgs &args);
     QJsonObject opAdjustVolume(const AdjustVolumeArgs &args);
+    QJsonObject opSetClipSpatial(const SetClipSpatialArgs &args);
+    QJsonObject opSetSpatialAudio(const SetSpatialAudioArgs &args);
+    QJsonObject opManageEars(const ManageEarsArgs &args);
     QJsonObject opClearBeatAnalysis(const ClearBeatAnalysisArgs &args);
     QJsonObject opDetectSilence(const DetectSilenceArgs &args);
     QJsonObject opRemoveSilence(const RemoveSilenceArgs &args);

@@ -72,6 +72,7 @@ std::vector<float> mixMono(const drift::Project &snap, drift::TimeUs startUs, qi
     mono.resize(size_t(frames));
     AudioMixer mixer;
     mixer.setProject(&snap);
+    mixer.setSpatialEnabled(false);
     constexpr int kBlock = 4096;
     std::vector<float> stereo(kBlock * 2);
     for (qint64 off = 0; off < frames; off += kBlock) {

@@ -17,6 +17,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -41,6 +78,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -65,6 +139,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -89,6 +200,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -113,6 +261,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -137,6 +322,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -161,6 +383,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [
@@ -185,6 +444,43 @@
       "audioEffectsRing": false,
       "audioStreamIndex": 1,
       "pan": 1,
+      "spatial": {
+        "enabled": true,
+        "orbit": {
+          "clockwise": false,
+          "enabled": true,
+          "phaseDegrees": 90,
+          "secondsPerTurn": 4
+        },
+        "roomSend": {
+          "keyframes": [],
+          "value": 0.25
+        },
+        "width": {
+          "keyframes": [],
+          "value": 45
+        },
+        "x": {
+          "keyframes": [
+            {
+              "timeUs": 0,
+              "value": -2
+            },
+            {
+              "timeUs": 500000,
+              "value": 2
+            }
+          ]
+        },
+        "y": {
+          "keyframes": [],
+          "value": 0.5
+        },
+        "z": {
+          "keyframes": [],
+          "value": 3
+        }
+      },
       "suppressEmbeddedAudio": true,
       "volume": {
         "keyframes": [

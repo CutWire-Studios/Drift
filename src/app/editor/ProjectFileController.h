@@ -37,6 +37,7 @@ class AppController;
 class ProjectFolderController;
 
 namespace drift {
+class EarLibrary;
 
 // Whole-value views QML reads and writes. String fields keep the form the MCP JSON has always used.
 struct ProjectBackground
@@ -210,6 +211,22 @@ class ProjectFileController : public QObject
     friend class ProjectFolderController;
 
     Q_PROPERTY(drift::ProjectBackground background READ background NOTIFY backgroundChanged FINAL)
+    // How 3D sound is heard: "headphones" or "speakers", and the room it sits in ("none", "smallRoom",
+    // "livingRoom", "studio", "hall", "cathedral", "outdoors"). `spatialClipCount` is how many clips
+    // that can be heard use 3D sound, which is when the export bakes the listening mode in.
+    Q_PROPERTY(QString spatialOutput READ spatialOutput NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(QString spatialRoom READ spatialRoom NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(int spatialClipCount READ spatialClipCount NOTIFY spatialAudioChanged FINAL)
+    // The ears 3D sound is heard through: the library's sets as {id, name, builtin}, the project's choice,
+    // whether that choice is not in the library (it sounds like the standard ears and the id is kept),
+    // and the state of the import of a SOFA file, which runs on a worker. All change with spatialAudioChanged.
+    Q_PROPERTY(QVariantList earsSets READ earsSets NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(QString spatialEars READ spatialEars NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(bool spatialEarsMissing READ spatialEarsMissing NOTIFY spatialAudioChanged FINAL)
+    // The chosen ears are in the library and were imported (the only ones that can be renamed or removed).
+    Q_PROPERTY(bool spatialEarsImported READ spatialEarsImported NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(bool earsImporting READ earsImporting NOTIFY spatialAudioChanged FINAL)
+    Q_PROPERTY(QString earsError READ earsError NOTIFY spatialAudioChanged FINAL)
     Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged FINAL)
     Q_PROPERTY(drift::ProjectMetadata projectMetadata READ projectMetadata NOTIFY projectMetadataChanged FINAL)
     Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged FINAL)
@@ -254,6 +271,30 @@ public:
 
     drift::ProjectBackground background() const;
     Q_INVOKABLE void setBackground(const drift::ProjectBackground &background);
+
+    QString spatialOutput() const;
+    QString spatialRoom() const;
+    int spatialClipCount() const;
+    // An undoable change. A name that is not one of the above is ignored.
+    Q_INVOKABLE void setSpatialOutput(const QString &output);
+    Q_INVOKABLE void setSpatialRoom(const QString &room);
+
+    // Tests give the controller a library in a temporary folder; the app uses EarLibrary::instance().
+    void setEarLibrary(drift::EarLibrary &library) { m_earLibrary = &library; }
+    QVariantList earsSets() const;
+    QString spatialEars() const;
+    bool spatialEarsMissing() const;
+    bool spatialEarsImported() const;
+    bool earsImporting() const { return m_earsImporting; }
+    QString earsError() const { return m_earsError; }
+    // Choosing is undoable and also the ears the next new project starts with. An id the library does not
+    // have is refused (the project may still hold one: it is kept on save and sounds like the standard ears).
+    Q_INVOKABLE bool setSpatialEars(const QString &id);
+    // Converts a SOFA file on a worker, adds it to the library and chooses it. Finishes with earsImportFinished.
+    Q_INVOKABLE void importEars(const QUrl &url, const QString &name = {});
+    // Imported ears only. Removing the ones in use keeps the project's id, so they show as missing.
+    Q_INVOKABLE bool renameEars(const QString &id, const QString &name);
+    Q_INVOKABLE bool removeEars(const QString &id);
 
     QString projectName() const;
     Q_INVOKABLE void setProjectName(const QString &name);
@@ -482,6 +523,9 @@ signals:
     void projectLoadPendingChanged();
     void projectLoadProgressChanged();
     void backgroundChanged();
+    void spatialAudioChanged();
+    // The import started by importEars() ended: the new set's id, or an empty one and the error.
+    void earsImportFinished(const QString &id, const QString &error);
     void dirtyChanged();
     void currentProjectPathChanged();
     void recoveryChanged();
@@ -622,6 +666,13 @@ private:
     // What projectSetupChanged last announced.
     QSize m_announcedSize;
     int m_announcedFps = 0;
+    drift::SpatialAudioSettings m_announcedSpatial;
+    int m_announcedSpatialClips = 0;
+    drift::EarLibrary *m_earLibrary = nullptr;
+    // The library's sets, the project's choice and the import state changed.
+    void earsChanged() { emit spatialAudioChanged(); }
+    bool m_earsImporting = false;
+    QString m_earsError;
     // Shared with the save that wrote it, so landing a save costs no copy.
     std::shared_ptr<const drift::Project> m_savedProject;
     // A save or package landed: the file now holds `written`; the project is clean only if

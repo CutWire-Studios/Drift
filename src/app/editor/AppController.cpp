@@ -722,6 +722,8 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
             &AppController::selectedClipRotationAtPlayheadChanged);
     connect(this, &AppController::inspectorPlayheadChanged, this,
             &AppController::selectedClipRotationAtPlayheadChanged);
+    connect(this, &AppController::selectedClipDataChanged, this, &AppController::selectedClipSpatialChanged);
+    connect(this, &AppController::inspectorPlayheadChanged, this, &AppController::selectedClipSpatialChanged);
     connect(this, &AppController::selectionChanged, this, &AppController::editCapabilitiesChanged);
     connect(this, &AppController::tracksChanged, this, &AppController::editCapabilitiesChanged);
     connect(this, &AppController::tracksChanged, this, &AppController::selectedClipDataChanged);

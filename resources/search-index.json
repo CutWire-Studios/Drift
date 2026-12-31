@@ -741,6 +741,16 @@
       ]
     },
     {
+      "id": "audio-3d-sound",
+      "target": "panel:properties.audio#audio-3d-sound",
+      "context": "AudioInspectorSpatialSection",
+      "source": "3D Sound",
+      "keywords": "spatial surround position direction distance binaural headphones speakers room reverb orbit pan ears hrtf sofa head",
+      "needs": [
+        "audible"
+      ]
+    },
+    {
       "id": "blending-blend-mode",
       "target": "panel:properties.blending#blending-blend-mode",
       "context": "BlendingInspector",

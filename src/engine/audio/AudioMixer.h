@@ -13,6 +13,9 @@
 #include <memory>
 
 class AudioMixer;
+struct SpatialClipState;
+struct SpatialRoomState;
+struct SpatialEars;
 
 // Everything the mixer carries between blocks for one clip. Both halves are streaming DSP whose
 // state only means anything while playback runs forward, and both are invalidated at the same
@@ -41,6 +44,8 @@ struct ClipAudioState
     int64_t tailFrames = 0;
     int64_t tailQuietFrames = 0;
     bool tailDone = false;
+    // Only for a clip with 3D sound.
+    std::shared_ptr<SpatialClipState> spatial;
 };
 
 // Mixes active audio clips into interleaved stereo float PCM.
@@ -66,8 +71,16 @@ public:
         m_depth = depth;
     }
     bool masterClipEnabled() const { return m_masterClipEnabled; }
+    // Whether clips with 3D sound are placed around the listener. Off, they play as if they had
+    // none, pan included, which is what analysis of the sound itself wants.
+    void setSpatialEnabled(bool enabled) { m_spatialEnabled = enabled; }
 
     void mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleRate, float *interleavedStereoOut) const;
+
+    // Call before the first mix() of a render that starts at `startUs`, so that the project's room
+    // already rings there as it does in one that plays from the beginning. Mixes up to a few seconds
+    // unheard, so not for live seeks. Does nothing without clips with 3D sound in a room.
+    void primeSpatialRoom(drift::TimeUs startUs, int sampleRate) const;
 
     // One clip's audio in timeline space, with its source read, reverse and speed (constant or
     // curved) applied exactly as playback does. Exposed so the speed-curve editor's preview
@@ -106,7 +119,7 @@ public:
                                               const drift::Clip &clip, quint64 streamId,
                                               drift::TimeUs winStartUs, int outFrames, int sampleRate);
 
-    // Where the effect tails still ringing at `endUs` drop below hearing (-80 dBFS); `endUs` itself
+    // Where the effect tails and the room still ringing at `endUs` drop below hearing (-80 dBFS); `endUs` itself
     // when there are none. Every clip must have ended by then. Renders the tails, so not for the
     // GUI thread.
     static drift::TimeUs tailEndUs(const drift::Project &project, drift::TimeUs endUs, int sampleRate);
@@ -149,6 +162,16 @@ private:
     // and work on the state with the lock released.
     mutable QMutex m_clipAudioMutex;
     mutable QHash<QString, std::shared_ptr<ClipAudioState>> m_clipAudio;
+    // Guarded by m_clipAudioMutex too, and reset at the same moments. Null until a clip with 3D sound
+    // plays in a room.
+    mutable std::shared_ptr<SpatialRoomState> m_spatialRoom;
+    mutable std::shared_ptr<SpatialEars> m_spatialEars; // only touched by mix()
+    // Where the last block ended, in time and as an absolute sample. Blocks that follow on count on
+    // from it: rounding each block's time could be off by one sample.
+    mutable drift::TimeUs m_blockEndUs = -1;
+    mutable int64_t m_nextSample = 0;
+    mutable int m_blockRate = 0;
+    bool m_spatialEnabled = true;
     bool m_masterClipEnabled = true;
     double m_masterVolume = 1.0;
     bool m_masterMuted = false;

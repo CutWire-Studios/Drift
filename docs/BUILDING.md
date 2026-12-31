@@ -89,7 +89,7 @@ vcpkg does not supply the rest:
 - **Qt:** use the Qt online installer or aqtinstall.
 - **FFmpeg:** use the pinned build that CI uses: `FFMPEG_TAG` in `.github/workflows/package.yml`,
   fetched with `third_party/fetch-pinned.sh --extract ffmpeg-builds-<platform>@<tag> <dir>`.
-- **JUCE, libremidi and SDL3:** CMake fetches them itself, as archives pinned in
+- **JUCE, libremidi, SDL3 and libmysofa:** CMake fetches them itself, pinned in
   `third_party/sources.lock` (see [Pinned downloads](#pinned-downloads)).
 
 Set vcpkg up once. Use a full clone: a shallow one cannot read the baseline commit's versions.
@@ -147,7 +147,7 @@ Everything the build downloads is pinned to exact bytes, and a mismatch fails th
 - **vcpkg:** each port's SHA512, fixed by `builtin-baseline`. vcpkg's own executable is checked
   by `bootstrap-vcpkg` against a hash in that same commit.
 - **Flatpak:** the `sha256` of each archive source and the commit of each git source.
-- **Everything else** (CMake's JUCE, libremidi, SDL3 and ONNX Runtime headers; the Skia tarball
+- **Everything else** (CMake's JUCE, libremidi, SDL3, libmysofa and ONNX Runtime headers; the Skia tarball
   and `gn`; the FFmpeg, x264, dav1d, vid.stab, zstd, OpenSSL and SoundTouch sources the Android,
   wasm and macOS FFmpeg scripts build; the prebuilt FFmpeg CI links; linuxdeploy and the AppImage
   runtime; ccache and Mesa on Windows CI; ccache and nasm on Intel macOS CI; the Arch Linux ARM rootfs; aqtinstall and each of its
@@ -200,13 +200,14 @@ nix build          # ./result/bin/drift
 ```
 
 The dev shell has the toolchain plus the directories CMake would otherwise download: JUCE, libremidi,
-the ONNX Runtime headers and the Skia build. The normal `cmake` workflow works unchanged:
+libmysofa, the ONNX Runtime headers and the Skia build. The normal `cmake` workflow works unchanged:
 
 ```bash
 nix develop
 cmake -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Debug \
   -DDRIFT_JUCE_DIR="$DRIFT_JUCE_DIR" -DDRIFT_FETCH_JUCE=OFF \
   -DDRIFT_LIBREMIDI_DIR="$DRIFT_LIBREMIDI_DIR" -DDRIFT_FETCH_LIBREMIDI=OFF -DDRIFT_FETCH_SDL=OFF \
+  -DDRIFT_MYSOFA_DIR="$DRIFT_MYSOFA_DIR" -DDRIFT_FETCH_MYSOFA=OFF \
   -DDRIFT_SKIA_DIR="$DRIFT_SKIA_DIR" \
   -DONNXRUNTIME_ROOT="$ONNXRUNTIME_ROOT" -DDRIFT_FETCH_ONNXRUNTIME=OFF \
   -DDRIFT_BUNDLE_ONNXRUNTIME=OFF

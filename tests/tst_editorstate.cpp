@@ -55,6 +55,7 @@
 #include "core/text/TextPresetStore.h"
 #include "engine/render2d/shapes/UserShapeStore.h"
 #include <QTemporaryDir>
+#include "engine/audio/spatial/EarLibrary.h"
 #include <QTemporaryFile>
 #include <QUrl>
 #include <QUuid>
@@ -265,6 +266,16 @@ private slots:
     void savedEffectPresetAppliesToAnotherClip();
     void multiTrackAudioSelectionAndExtraction();
     void panAndChannelWaveformsPersistAndUndo();
+    void spatialPositionRoundTripsAndIsOneUndoStep();
+    void spatialDirectionStaysWhereAPositionLeavesItOpen();
+    void spatialPositionKeysWriteAllThreeTracks();
+    void spatialWidthAndRoomKeyOnTheirOwn();
+    void spatialOrbitAndRefusals();
+    void spatialProjectSettingsUndo();
+    void spatialEarsChooseUndoSaveAndMissing();
+    void spatialEarsDefaultForNewProjects();
+    void spatialEarsImportRenameRemove();
+    void spatialSurvivesRetimeSeparateAndPaste();
     void undoRevertsClipPropertyEdits();
     void volumeIsAnAnimatedPropertyOnAudioClips();
     void channelCountIsKnownBeforeAnythingDecodes();
@@ -14911,6 +14922,627 @@ void EditorStateTest::panAndChannelWaveformsPersistAndUndo()
     QCOMPARE(loaded.tracks().size(), 1);
     QVERIFY(loaded.tracks().at(0).showChannelWaveforms);
     QCOMPARE(loaded.tracks().at(0).clips.at(0).pan, -0.6);
+}
+
+static void appendSpatialAudioClip(drift::Project &project, drift::TimeUs duration = drift::secondsToUs(4.0))
+{
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-3d");
+    clip.type = drift::ClipType::Audio;
+    clip.path = QStringLiteral("/nonexistent/tone.wav");
+    clip.timelineStart = 0;
+    clip.timelineDuration = duration;
+    clip.srcIn = 0;
+    clip.srcOut = duration;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks()[0].clips.append(clip);
+}
+
+static drift::Vec3 spatialPositionOf(const drift::Clip &clip, drift::TimeUs at = 0)
+{
+    return {static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[0], at)),
+            static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[1], at)),
+            static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[2], at))};
+}
+
+// Direction, height and distance are views of the stored x/y/z: a change of any of them writes all
+// three, as one undo step, and reads back as it was set.
+void EditorStateTest::spatialPositionRoundTripsAndIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+
+    SpatialClipView view = state.selectedClipSpatial();
+    QVERIFY(view.available);
+    QVERIFY(!view.enabled);
+    QCOMPARE(view.direction, 0.0);
+    QCOMPARE(view.distance, 1.0);
+    QCOMPARE(view.width, 30.0);
+    QCOMPARE(view.roomSend, 1.0);
+
+    int steps = state.m_undoStack.count();
+    const QByteArray mixBefore = state.audioLayoutFingerprint();
+    state.setClipSpatialEnabled(0, 0, true);
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QVERIFY(state.selectedClipSpatial().enabled);
+    QCOMPARE(state.audioLayoutFingerprint(), mixBefore); // beats are found without 3D sound
+
+    steps = state.m_undoStack.count();
+    state.setClipSpatialValue(0, 0, QStringLiteral("direction"), 40.0);
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    state.setClipSpatialValue(0, 0, QStringLiteral("height"), 20.0);
+    state.setClipSpatialValue(0, 0, QStringLiteral("distance"), 3.0);
+    QCOMPARE(state.m_undoStack.count(), steps + 3);
+
+    view = state.selectedClipSpatial();
+    QVERIFY(std::abs(view.direction - 40.0) < 1e-3);
+    QVERIFY(std::abs(view.height - 20.0) < 1e-3);
+    QVERIFY(std::abs(view.distance - 3.0) < 1e-3);
+    const drift::Vec3 where = spatialPositionOf(state.project()->tracks().at(0).clips.at(0));
+    const drift::Vec3 expected = drift::toCartesian({40.0f, 20.0f, 3.0f});
+    QVERIFY(std::abs(where.x - expected.x) < 1e-3f);
+    QVERIFY(std::abs(where.y - expected.y) < 1e-3f);
+    QVERIFY(std::abs(where.z - expected.z) < 1e-3f);
+
+    // Undo takes the distance back with x, y and z together.
+    state.undo();
+    QVERIFY(std::abs(state.selectedClipSpatial().distance - 1.0) < 1e-3);
+    QVERIFY(std::abs(state.selectedClipSpatial().direction - 40.0) < 1e-3);
+
+    // Out of range values clamp; no keys appear for a static edit.
+    state.setClipSpatialValue(0, 0, QStringLiteral("distance"), 500.0);
+    QVERIFY(std::abs(state.selectedClipSpatial().distance - 30.0) < 1e-3);
+    state.setClipSpatialValue(0, 0, QStringLiteral("width"), 999.0);
+    QCOMPARE(state.selectedClipSpatial().width, 180.0);
+    state.setClipSpatialValue(0, 0, QStringLiteral("roomSend"), -3.0);
+    QCOMPARE(state.selectedClipSpatial().roomSend, 0.0);
+    const drift::ClipSpatial &spatial = state.project()->tracks().at(0).clips.at(0).spatial;
+    QVERIFY(!spatial.x.isAnimated() && !spatial.y.isAnimated() && !spatial.z.isAnimated());
+
+    // The same value again is not an edit.
+    steps = state.m_undoStack.count();
+    state.setClipSpatialValue(0, 0, QStringLiteral("width"), 180.0);
+    QCOMPARE(state.m_undoStack.count(), steps);
+
+    // A drag is one step, however many moves.
+    steps = state.m_undoStack.count();
+    state.beginPreviewDrag(QStringLiteral("drag"));
+    state.previewSetClipSpatialValue(0, 0, QStringLiteral("direction"), -10.0);
+    state.previewSetClipSpatialValue(0, 0, QStringLiteral("direction"), -50.0);
+    state.commitPreviewDrag();
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QVERIFY(std::abs(state.selectedClipSpatial().direction + 50.0) < 1e-3);
+
+    // The save keeps what the view shows.
+    const auto parsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QVERIFY(parsed->tracks().at(0).clips.at(0).spatial.enabled);
+    QCOMPARE(parsed->tracks().at(0).clips.at(0).spatial, state.project()->tracks().at(0).clips.at(0).spatial);
+}
+
+void EditorStateTest::spatialDirectionStaysWhereAPositionLeavesItOpen()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+    state.setClipSpatialEnabled(0, 0, true);
+    state.setClipSpatialValue(0, 0, QStringLiteral("direction"), 70.0);
+
+    // Straight overhead: x and z are 0 and the direction is open, but the slider keeps its place.
+    state.setClipSpatialValue(0, 0, QStringLiteral("height"), 90.0);
+    QVERIFY(std::abs(state.selectedClipSpatial().height - 90.0) < 1e-3);
+    QVERIFY(std::abs(state.selectedClipSpatial().direction - 70.0) < 1e-3);
+    // Coming down again swings out in that direction.
+    state.setClipSpatialValue(0, 0, QStringLiteral("height"), 0.0);
+    QVERIFY(std::abs(state.selectedClipSpatial().direction - 70.0) < 1e-3);
+    QVERIFY(spatialPositionOf(state.project()->tracks().at(0).clips.at(0)).x > 0.5f);
+
+    // On the listener: distance 0 leaves direction and height open.
+    QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.x = 0.0, .y = 0.0, .z = 0.0}).isEmpty());
+    QVERIFY(std::abs(state.selectedClipSpatial().direction - 70.0) < 1e-3);
+    QVERIFY(std::abs(state.selectedClipSpatial().height) < 1e-3);
+    QCOMPARE(state.selectedClipSpatial().distance, 0.0);
+    // A slider move out of it keeps the direction the user had.
+    state.setClipSpatialValue(0, 0, QStringLiteral("distance"), 2.0);
+    QVERIFY(std::abs(state.selectedClipSpatial().direction - 70.0) < 1e-3);
+    QVERIFY(std::abs(state.selectedClipSpatial().distance - 2.0) < 1e-3);
+}
+
+// A keyed position is keyed as a whole: any of the three changing keys all three at the playhead.
+void EditorStateTest::spatialPositionKeysWriteAllThreeTracks()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+    state.setClipSpatialEnabled(0, 0, true);
+
+    int steps = state.m_undoStack.count();
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("position"));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    {
+        const drift::ClipSpatial &spatial = state.project()->tracks().at(0).clips.at(0).spatial;
+        QCOMPARE(spatial.x.keyframes().size(), 1);
+        QCOMPARE(spatial.y.keyframes().size(), 1);
+        QCOMPARE(spatial.z.keyframes().size(), 1);
+    }
+    QVERIFY(state.selectedClipSpatial().positionKeyed);
+    QVERIFY(state.selectedClipSpatial().positionKeyHere);
+    QCOMPARE(state.selectedClipSpatial().positionKeys.points.size(), 1);
+
+    state.setPlayheadSeconds(2.0);
+    QVERIFY(!state.selectedClipSpatial().positionKeyHere);
+    // Only the direction moves, yet x, y and z each get a key here.
+    steps = state.m_undoStack.count();
+    state.setClipSpatialValue(0, 0, QStringLiteral("direction"), 90.0);
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    {
+        const drift::ClipSpatial &spatial = state.project()->tracks().at(0).clips.at(0).spatial;
+        QCOMPARE(spatial.x.keyframes().size(), 2);
+        QCOMPARE(spatial.y.keyframes().size(), 2);
+        QCOMPARE(spatial.z.keyframes().size(), 2);
+        QVERIFY(std::abs(spatial.x.evaluateAt(drift::secondsToUs(2.0)) - 1.0) < 1e-4);
+        QVERIFY(std::abs(spatial.x.evaluateAt(0)) < 1e-4);
+    }
+    QVERIFY(state.selectedClipSpatial().positionKeyHere);
+    QCOMPARE(state.selectedClipSpatial().positionKeys.points.size(), 2);
+
+    // Halfway the position is between the keys, and a distance change there keys all three again.
+    state.setPlayheadSeconds(1.0);
+    state.setClipSpatialValue(0, 0, QStringLiteral("distance"), 4.0);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.y.keyframes().size(), 3);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.z.keyframes().size(), 3);
+
+    // The generic keyframe API reaches the same tracks.
+    QCOMPARE(state.clipAnimatedProperties(0, 0),
+             (QStringList{QStringLiteral("spatialX"), QStringLiteral("spatialY"), QStringLiteral("spatialZ")}));
+    QCOMPARE(state.clipKeyframes(0, 0, QStringLiteral("spatialX")).size(), 3);
+    QVERIFY(state.setClipKeyframe(0, 0, QStringLiteral("spatialX"), 3.0, 500.0));
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("spatialX"), 3.0, 0.0), 100.0);
+
+    // Removing at a key takes the three of them, in one step.
+    state.setPlayheadSeconds(1.0);
+    steps = state.m_undoStack.count();
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("position"));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.y.keyframes().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.z.keyframes().size(), 2);
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.y.keyframes().size(), 3);
+
+    // The keyframe graph offers the five properties.
+    bool hasRows = false;
+    for (const drift::KeyframePropEntry &row : state.keyframes()->animatableProperties(0, 0))
+        hasRows = hasRows || row.prop == QLatin1String("spatialRoomSend");
+    QVERIFY(hasRows);
+}
+
+void EditorStateTest::spatialWidthAndRoomKeyOnTheirOwn()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+    state.setClipSpatialEnabled(0, 0, true);
+
+    const int steps = state.m_undoStack.count();
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("width"));
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("roomSend"));
+    QCOMPARE(state.m_undoStack.count(), steps + 2);
+    const drift::ClipSpatial &spatial = state.project()->tracks().at(0).clips.at(0).spatial;
+    QCOMPARE(spatial.width.keyframes().size(), 1);
+    QCOMPARE(spatial.roomSend.keyframes().size(), 1);
+    QVERIFY(!spatial.x.isAnimated());
+    QVERIFY(state.selectedClipSpatial().widthKeyHere);
+    QVERIFY(state.selectedClipSpatial().roomKeyHere);
+    QCOMPARE(state.selectedClipSpatial().width, 30.0);
+
+    state.setPlayheadSeconds(2.0);
+    state.setClipSpatialValue(0, 0, QStringLiteral("width"), 90.0);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.width.keyframes().size(), 2);
+    QCOMPARE(state.selectedClipSpatial().width, 90.0);
+    // Toggling the room key where there is none adds it, and the last key leaves its value behind.
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("roomSend"));
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("roomSend"));
+    state.setPlayheadSeconds(0.0);
+    state.toggleClipSpatialKey(0, 0, QStringLiteral("roomSend"));
+    QVERIFY(!state.project()->tracks().at(0).clips.at(0).spatial.roomSend.isAnimated());
+    QCOMPARE(state.selectedClipSpatial().roomSend, 1.0);
+}
+
+void EditorStateTest::spatialOrbitAndRefusals()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+    state.setClipSpatialEnabled(0, 0, true);
+
+    int steps = state.m_undoStack.count();
+    state.setClipSpatialOrbit(0, 0, true, 0.01, false);
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    drift::SpatialOrbitMotion orbit = state.project()->tracks().at(0).clips.at(0).spatial.orbit;
+    QVERIFY(orbit.enabled);
+    QVERIFY(!orbit.clockwise);
+    QCOMPARE(orbit.secondsPerTurn, drift::SpatialOrbitMotion::kMinSecondsPerTurn);
+    QVERIFY(state.selectedClipSpatial().orbit);
+    QVERIFY(!state.selectedClipSpatial().orbitClockwise);
+
+    state.setClipSpatialOrbit(0, 0, true, 12.0, true);
+    orbit = state.project()->tracks().at(0).clips.at(0).spatial.orbit;
+    QCOMPARE(orbit.secondsPerTurn, 12.0);
+    QVERIFY(orbit.clockwise);
+    steps = state.m_undoStack.count();
+    state.setClipSpatialOrbit(0, 0, true, 12.0, true);
+    QCOMPARE(state.m_undoStack.count(), steps);
+    state.setClipSpatialOrbit(0, 0, false, 12.0, true);
+    QVERIFY(!state.project()->tracks().at(0).clips.at(0).spatial.orbit.enabled);
+
+    // Dragging the speed slider is one step, however many values it passes through.
+    steps = state.m_undoStack.count();
+    state.beginPreviewDrag(QStringLiteral("drag"));
+    for (double seconds : {10.0, 9.0, 6.0})
+        state.previewSetClipSpatialValue(0, 0, QStringLiteral("orbitSecondsPerTurn"), seconds);
+    state.commitPreviewDrag();
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.orbit.secondsPerTurn, 6.0);
+
+    drift::Clip composite;
+    composite.type = drift::ClipType::Composite;
+    QVERIFY(AppController::clipCarriesAudio(composite));
+    composite.suppressEmbeddedAudio = true;
+    QVERIFY(!AppController::clipCarriesAudio(composite));
+
+    // x/y/z and direction/height/distance do not mix; nothing changes.
+    steps = state.m_undoStack.count();
+    SpatialPatch both;
+    both.x = 1.0;
+    both.direction = 20.0;
+    QVERIFY(!state.editClipSpatial(0, 0, both).isEmpty());
+    SpatialPatch nan;
+    nan.width = std::nan("");
+    QVERIFY(!state.editClipSpatial(0, 0, nan).isEmpty());
+    QCOMPARE(state.m_undoStack.count(), steps);
+
+    // A keyed edit by time writes keys there, for all three of the position.
+    SpatialPatch keyed;
+    keyed.direction = 30.0;
+    keyed.width = 60.0;
+    QVERIFY(state.editClipSpatial(0, 0, keyed, 3.0).isEmpty());
+    const drift::ClipSpatial &spatial = state.project()->tracks().at(0).clips.at(0).spatial;
+    QCOMPARE(spatial.x.keyframes().size(), 1);
+    QCOMPARE(spatial.z.keyframes().size(), 1);
+    QCOMPARE(spatial.width.keyframes().size(), 1);
+    QCOMPARE(spatial.x.keyframes().firstKey(), drift::secondsToUs(3.0));
+
+    // A locked track refuses, a clip with no audio is not a candidate.
+    state.project()->tracks()[0].locked = true;
+    steps = state.m_undoStack.count();
+    QVERIFY(!state.editClipSpatial(0, 0, SpatialPatch{.width = 10.0}, 1.0).isEmpty());
+    QCOMPARE(state.m_undoStack.count(), steps);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).spatial.width.keyframes().size(), 1);
+    state.project()->tracks()[0].locked = false;
+
+    state.project()->tracks()[0].clips[0].type = drift::ClipType::Video;
+    state.project()->tracks()[0].clips[0].suppressEmbeddedAudio = true;
+    QVERIFY(!state.selectedClipSpatial().available);
+    QVERIFY(!state.editClipSpatial(0, 0, SpatialPatch{.enabled = true}).isEmpty());
+    QVERIFY(!state.editClipSpatial(5, 0, SpatialPatch{.enabled = true}).isEmpty());
+}
+
+void EditorStateTest::spatialProjectSettingsUndo()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialAudioClip(*state.project());
+    state.selectClip(0, 0);
+    ProjectFileController *file = state.projectFile();
+
+    QCOMPARE(file->spatialOutput(), QStringLiteral("headphones"));
+    QCOMPARE(file->spatialRoom(), QStringLiteral("livingRoom"));
+    QCOMPARE(file->spatialClipCount(), 0);
+    QSignalSpy changed(file, &ProjectFileController::spatialAudioChanged);
+
+    int steps = state.m_undoStack.count();
+    const QByteArray mixBefore = state.audioLayoutFingerprint();
+    file->setSpatialOutput(QStringLiteral("speakers"));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QCOMPARE(state.audioLayoutFingerprint(), mixBefore); // beats are found without 3D sound
+    QCOMPARE(file->spatialOutput(), QStringLiteral("speakers"));
+    QCOMPARE(state.project()->spatialAudio().output, drift::SpatialOutput::Speakers);
+    QCOMPARE(changed.count(), 1);
+    file->setSpatialOutput(QStringLiteral("speakers"));
+    file->setSpatialOutput(QStringLiteral("loudspeakers"));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+
+    file->setSpatialRoom(QStringLiteral("cathedral"));
+    QCOMPARE(state.project()->spatialAudio().room, drift::SpatialRoomPreset::Cathedral);
+    file->setSpatialRoom(QStringLiteral("nowhere"));
+    QCOMPARE(file->spatialRoom(), QStringLiteral("cathedral"));
+
+    state.undo();
+    QCOMPARE(file->spatialRoom(), QStringLiteral("livingRoom"));
+    QCOMPARE(file->spatialOutput(), QStringLiteral("speakers"));
+    state.undo();
+    QCOMPARE(file->spatialOutput(), QStringLiteral("headphones"));
+    state.redo();
+    QCOMPARE(file->spatialOutput(), QStringLiteral("speakers"));
+
+    // The export row appears with the first clip that uses 3D sound, and goes with it.
+    state.setClipSpatialEnabled(0, 0, true);
+    QCOMPARE(file->spatialClipCount(), 1);
+    state.undo();
+    QCOMPARE(file->spatialClipCount(), 0);
+
+    const auto parsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QCOMPARE(parsed->spatialAudio().output, drift::SpatialOutput::Speakers);
+}
+
+namespace {
+// The remembered ears live in QSettings and the library in a folder: both are the test's own.
+struct EarsScope
+{
+    QTemporaryDir dir;
+    drift::EarLibrary library{dir.path()};
+    QString org = QCoreApplication::organizationName();
+    QString app = QCoreApplication::applicationName();
+
+    EarsScope()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("DriftTestEars"));
+        QSettings().remove(QStringLiteral("spatial/ears"));
+    }
+    ~EarsScope()
+    {
+        QSettings().remove(QStringLiteral("spatial/ears"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    }
+};
+
+QString earsFixture(const char *name)
+{
+    return QStringLiteral(DRIFT_TEST_DATA_DIR "/ears/") + QLatin1String(name);
+}
+} // namespace
+
+void EditorStateTest::spatialEarsChooseUndoSaveAndMissing()
+{
+    EarsScope scope;
+    AssetLibrary library;
+    AppController state(&library);
+    ProjectFileController *file = state.projectFile();
+    file->setEarLibrary(scope.library);
+    QSignalSpy changed(file, &ProjectFileController::spatialAudioChanged);
+
+    QCOMPARE(file->spatialEars(), QStringLiteral("standard"));
+    QVERIFY(!file->spatialEarsMissing());
+    QVERIFY(!file->spatialEarsImported());
+    QCOMPARE(file->earsSets().size(), 6);
+    QCOMPARE(file->earsSets().first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("standard"));
+
+    const int steps = state.m_undoStack.count();
+    QVERIFY(file->setSpatialEars(QStringLiteral("ears3")));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QCOMPARE(file->spatialEars(), QStringLiteral("ears3"));
+    QVERIFY(changed.count() >= 1);
+    QVERIFY(file->setSpatialEars(QStringLiteral("ears3")));
+    QCOMPARE(state.m_undoStack.count(), steps + 1);
+    QVERIFY(!file->setSpatialEars(QStringLiteral("custom-nothere")));
+    QCOMPARE(file->spatialEars(), QStringLiteral("ears3"));
+    state.undo();
+    QCOMPARE(file->spatialEars(), QStringLiteral("standard"));
+    state.redo();
+    QCOMPARE(file->spatialEars(), QStringLiteral("ears3"));
+
+    const auto saved = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(saved.has_value());
+    QCOMPARE(saved->spatialAudio().ears, QStringLiteral("ears3"));
+
+    // Ears this computer does not have: flagged, kept on save, and not selectable.
+    drift::SpatialAudioSettings settings = state.project()->spatialAudio();
+    settings.ears = QStringLiteral("custom-0123456789abcdef");
+    state.project()->setSpatialAudio(settings);
+    state.notifyTracksChanged();
+    QVERIFY(file->spatialEarsMissing());
+    QVERIFY(!file->spatialEarsImported());
+    QCOMPARE(file->spatialEars(), settings.ears);
+    const auto kept = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(kept.has_value());
+    QCOMPARE(kept->spatialAudio().ears, settings.ears);
+}
+
+void EditorStateTest::spatialEarsDefaultForNewProjects()
+{
+    EarsScope scope;
+    AssetLibrary library;
+    AppController state(&library);
+    ProjectFileController *file = state.projectFile();
+    file->setEarLibrary(scope.library);
+
+    QVERIFY(file->setSpatialEars(QStringLiteral("ears4")));
+    file->newProject(true);
+    QCOMPARE(file->spatialEars(), QStringLiteral("ears4"));
+
+    // Opening a project keeps its own ears, whatever new projects start with.
+    drift::Project other;
+    drift::SpatialAudioSettings settings;
+    settings.ears = QStringLiteral("ears1");
+    other.setSpatialAudio(settings);
+    QVERIFY(state.applyProjectJson(QJsonDocument(other.toJson()).toJson()));
+    QCOMPARE(file->spatialEars(), QStringLiteral("ears1"));
+    QCOMPARE(QSettings().value(QStringLiteral("spatial/ears")).toString(), QStringLiteral("ears4"));
+
+    // A remembered set that is gone falls back to the standard ones.
+    QSettings().setValue(QStringLiteral("spatial/ears"), QStringLiteral("custom-gone"));
+    file->newProject(true);
+    QCOMPARE(file->spatialEars(), QStringLiteral("standard"));
+}
+
+void EditorStateTest::spatialEarsImportRenameRemove()
+{
+    EarsScope scope;
+    AssetLibrary library;
+    AppController state(&library);
+    ProjectFileController *file = state.projectFile();
+    file->setEarLibrary(scope.library);
+    QSignalSpy finished(file, &ProjectFileController::earsImportFinished);
+
+    file->importEars(QUrl::fromLocalFile(earsFixture("ball.sofa")), QStringLiteral("My ears"));
+    QVERIFY(file->earsImporting());
+    QVERIFY(finished.wait(20000));
+    QVERIFY(!file->earsImporting());
+    QVERIFY2(file->earsError().isEmpty(), qPrintable(file->earsError()));
+    const QString id = finished.first().at(0).toString();
+    QVERIFY(id.startsWith(QLatin1String("custom-")));
+    QVERIFY(finished.first().at(1).toString().isEmpty());
+    // The new set is chosen, as an undo step, and remembered for new projects.
+    QCOMPARE(file->spatialEars(), id);
+    QVERIFY(file->spatialEarsImported());
+    QVERIFY(!file->spatialEarsMissing());
+    QCOMPARE(file->earsSets().size(), 7);
+    QCOMPARE(file->earsSets().last().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("My ears"));
+    QCOMPARE(QSettings().value(QStringLiteral("spatial/ears")).toString(), id);
+    state.undo();
+    QCOMPARE(file->spatialEars(), QStringLiteral("standard"));
+    state.redo();
+
+    QVERIFY(file->renameEars(id, QStringLiteral("Mine")));
+    QCOMPARE(file->earsSets().last().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Mine"));
+    QVERIFY(!file->renameEars(QStringLiteral("ears1"), QStringLiteral("Mine")));
+    QVERIFY(!file->earsError().isEmpty());
+    QVERIFY(!file->renameEars(id, QString()));
+
+    // Removing the ears in use keeps the project's id: it shows as missing and is saved as it is.
+    QSignalSpy changed(file, &ProjectFileController::spatialAudioChanged);
+    QVERIFY(!file->removeEars(QStringLiteral("standard")));
+    QVERIFY(file->removeEars(id));
+    QVERIFY(changed.count() >= 1);
+    QCOMPARE(file->spatialEars(), id);
+    QVERIFY(file->spatialEarsMissing());
+    QCOMPARE(file->earsSets().size(), 6);
+    QCOMPARE(drift::Project::fromJson(state.project()->toJson())->spatialAudio().ears, id);
+
+    // Importing the same file again brings it back under the same id.
+    finished.clear();
+    file->importEars(QUrl::fromLocalFile(earsFixture("ball.sofa")), QString());
+    QVERIFY(finished.wait(20000));
+    QCOMPARE(finished.first().at(0).toString(), id);
+    QVERIFY(!file->spatialEarsMissing());
+
+    // A file that is not SOFA reports why and changes nothing.
+    QTemporaryDir other;
+    QFile bad(other.filePath(QStringLiteral("bad.sofa")));
+    QVERIFY(bad.open(QIODevice::WriteOnly));
+    bad.write("not a sofa file");
+    bad.close();
+    finished.clear();
+    file->importEars(QUrl::fromLocalFile(bad.fileName()), QString());
+    QVERIFY(finished.wait(20000));
+    QVERIFY(finished.first().at(0).toString().isEmpty());
+    QVERIFY(!finished.first().at(1).toString().isEmpty());
+    QCOMPARE(file->earsError(), finished.first().at(1).toString());
+    QVERIFY(!file->earsImporting());
+    QCOMPARE(file->spatialEars(), id);
+}
+
+void EditorStateTest::spatialSurvivesRetimeSeparateAndPaste()
+{
+    AssetLibrary library;
+    AppController state(&library);
+
+    // Retiming stretches the keys with the clip, volume's and the 3D sound's alike.
+    {
+        drift::Clip clip;
+        clip.id = QStringLiteral("clip-retime-3d");
+        clip.type = drift::ClipType::Video;
+        clip.path = QStringLiteral("/tmp/does-not-need-to-exist.mp4");
+        clip.timelineStart = 0;
+        clip.timelineDuration = drift::secondsToUs(4.0);
+        clip.srcIn = 0;
+        clip.srcOut = drift::secondsToUs(4.0);
+        state.project()->tracks().clear();
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+        state.project()->tracks()[0].clips.append(clip);
+        state.selectClip(0, 0);
+        state.setClipSpatialEnabled(0, 0, true);
+        QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.direction = 0.0}, 0.0).isEmpty());
+        QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.direction = 80.0, .width = 90.0}, 4.0).isEmpty());
+        state.setClipKeyframe(0, 0, QStringLiteral("volume"), 0.0, 1.0);
+        state.setClipKeyframe(0, 0, QStringLiteral("volume"), 4.0, 0.5);
+
+        state.speedCurve()->begin(0, 0);
+        QVERIFY2(state.speedCurve()->active(), qPrintable(state.lastMessage()));
+        state.speedCurve()->setPoints({drift::SpeedPoint{.pos = 0.0, .speed = 0.5}, drift::SpeedPoint{.pos = 1.0, .speed = 0.5}});
+        state.speedCurve()->apply();
+
+        const drift::Clip &retimed = state.project()->tracks().at(0).clips.at(0);
+        QCOMPARE(retimed.timelineDuration, drift::secondsToUs(8.0));
+        const drift::TimeUs end = retimed.volume.keyframes().lastKey();
+        QCOMPARE(end, drift::secondsToUs(8.0));
+        QCOMPARE(retimed.spatial.x.keyframes().lastKey(), end);
+        QCOMPARE(retimed.spatial.z.keyframes().lastKey(), end);
+        QCOMPARE(retimed.spatial.width.keyframes().lastKey(), end);
+        QVERIFY(retimed.spatial.enabled);
+    }
+
+    // Separating the audio hands the 3D sound to the audio clip.
+    {
+        appendCombinedVideoClip(*state.project());
+        state.selectClip(0, 0);
+        state.setClipSpatialEnabled(0, 0, true);
+        QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.direction = 55.0, .orbitEnabled = true}).isEmpty());
+        const drift::ClipSpatial placed = state.project()->tracks().at(0).clips.at(0).spatial;
+        state.separateAudioFromSelection();
+        QCOMPARE(state.project()->tracks().size(), 2);
+        const drift::Clip &audio = state.project()->tracks().at(1).clips.at(0);
+        QCOMPARE(audio.type, drift::ClipType::Audio);
+        QCOMPARE(audio.spatial, placed);
+        QVERIFY(audio.spatial.enabled);
+        QVERIFY(audio.spatial.orbit.enabled);
+    }
+
+    // Paste attributes copies it with the audio attributes, keys stretched to the target.
+    {
+        appendSpatialAudioClip(*state.project(), drift::secondsToUs(4.0));
+        drift::Clip target = state.project()->tracks().at(0).clips.at(0);
+        target.id = QStringLiteral("clip-3d-target");
+        target.timelineStart = drift::secondsToUs(10.0);
+        target.timelineDuration = drift::secondsToUs(8.0);
+        target.srcOut = target.timelineDuration;
+        state.project()->tracks()[0].clips.append(target);
+        state.selectClip(0, 0);
+        state.setClipSpatialEnabled(0, 0, true);
+        QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.direction = 60.0, .width = 100.0}, 0.0).isEmpty());
+        QVERIFY(state.editClipSpatial(0, 0, SpatialPatch{.direction = -60.0, .width = 20.0}, 4.0).isEmpty());
+        state.copySelection();
+        QVERIFY(state.clipboardAttributes().hasSpatial);
+
+        state.selectClip(0, 1);
+        PasteAttributeOptions plain;
+        plain.volume = true;
+        state.pasteAttributes(plain);
+        QVERIFY(!state.project()->tracks().at(0).clips.at(1).spatial.enabled);
+
+        const int steps = state.m_undoStack.count();
+        PasteAttributeOptions options;
+        options.spatial = true;
+        state.pasteAttributes(options);
+        QCOMPARE(state.m_undoStack.count(), steps + 1);
+        const drift::Clip &pasted = state.project()->tracks().at(0).clips.at(1);
+        QVERIFY(pasted.spatial.enabled);
+        QCOMPARE(pasted.spatial.x.keyframes().size(), 2);
+        QCOMPARE(pasted.spatial.x.keyframes().lastKey(), drift::secondsToUs(8.0));
+        QCOMPARE(pasted.spatial.width.keyframes().lastKey(), drift::secondsToUs(8.0));
+        state.undo();
+        QVERIFY(!state.project()->tracks().at(0).clips.at(1).spatial.enabled);
+    }
 }
 
 // Every one of these edit paths binds a `Clip &` or `Track &` before snapshotting the project

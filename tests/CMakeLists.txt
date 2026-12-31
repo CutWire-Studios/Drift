@@ -181,6 +181,13 @@ target_compile_definitions(tst_equalizer PRIVATE
     DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
 drift_add_test(NAME Equalizer COMMAND tst_equalizer)
 
+qt_add_executable(tst_spatialmix tst_spatialmix.cpp)
+target_include_directories(tst_spatialmix PRIVATE ../src)
+target_link_libraries(tst_spatialmix PRIVATE Qt6::Test Qt6::Gui driftengine driftcore)
+target_compile_definitions(tst_spatialmix PRIVATE
+    DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
+drift_add_test(NAME SpatialMix COMMAND tst_spatialmix)
+
 qt_add_executable(tst_beatsync tst_beatsync.cpp)
 target_include_directories(tst_beatsync PRIVATE ../src)
 target_link_libraries(tst_beatsync PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
@@ -302,6 +309,7 @@ target_link_libraries(tst_editorstate PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6:
 target_compile_definitions(tst_editorstate PRIVATE
     DRIFT_TEST_ANIMATIONS_DIR="${CMAKE_SOURCE_DIR}/animations"
     DRIFT_TEST_DENOISE_MODEL_DIR="${CMAKE_SOURCE_DIR}/models/deepfilternet3"
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
     DRIFT_VERSION="${PROJECT_VERSION}")
 if(DRIFT_WITH_SKIA)
     target_compile_definitions(tst_editorstate PRIVATE DRIFT_WITH_SKIA)
@@ -824,6 +832,18 @@ target_link_libraries(tst_audiospace PRIVATE Qt6::Test driftaudiodsp)
 target_compile_definitions(tst_audiospace PRIVATE
     DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
 drift_add_test(NAME AudioSpace COMMAND tst_audiospace)
+
+qt_add_executable(tst_spatialaudio tst_spatialaudio.cpp)
+target_include_directories(tst_spatialaudio PRIVATE ../src)
+target_link_libraries(tst_spatialaudio PRIVATE Qt6::Test driftaudiodsp)
+drift_add_test(NAME SpatialAudio COMMAND tst_spatialaudio)
+
+qt_add_executable(tst_ears tst_ears.cpp)
+target_include_directories(tst_ears PRIVATE ../src)
+target_link_libraries(tst_ears PRIVATE Qt6::Test driftaudiodsp)
+target_compile_definitions(tst_ears PRIVATE
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+drift_add_test(NAME Ears COMMAND tst_ears)
 
 qt_add_executable(tst_forgegraphmapping tst_forgegraphmapping.cpp
     ../src/app/forge/ForgeGraphMapping.cpp)

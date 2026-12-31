@@ -587,7 +587,9 @@ QString normalizeKeyframeProp(const QString &prop)
         QStringLiteral("anchorX"),   QStringLiteral("anchorY"),   QStringLiteral("anchorZ"),
         QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
         QStringLiteral("environmentRotation"), QStringLiteral("focusDistance"), QStringLiteral("fStop"),
-        QStringLiteral("fogStart"), QStringLiteral("fogDensity")};
+        QStringLiteral("fogStart"), QStringLiteral("fogDensity"),
+        QStringLiteral("spatialX"), QStringLiteral("spatialY"), QStringLiteral("spatialZ"),
+        QStringLiteral("spatialWidth"), QStringLiteral("spatialRoomSend")};
     for (const QString &name : camelCase) {
         if (trimmed.compare(name, Qt::CaseInsensitive) == 0)
             return name;
@@ -1079,6 +1081,8 @@ void remapKeyframesForRetime(drift::Clip &dst, const drift::Clip &src)
     remapKeyframeTrack(dst.anchorY, src.anchorY, src, dst);
     remapKeyframeTrack(dst.anchorZ, src.anchorZ, src, dst);
     remapKeyframeTrack(dst.volume, src.volume, src, dst);
+    for (const drift::SpatialParam &param : drift::kSpatialParams)
+        remapKeyframeTrack(dst.spatial.*param.track, src.spatial.*param.track, src, dst);
 
     for (int i = 0; i < dst.effects.size() && i < src.effects.size(); ++i) {
         const QMap<QString, drift::KeyframeTrack<double>> &srcParams = src.effects.at(i).paramKeyframes;
@@ -2168,6 +2172,72 @@ double AppController::selectedClipRotationAtPlayhead() const
             return rotation(pair.first, pair.second);
     }
     return 0.0;
+}
+
+SpatialClipView AppController::selectedClipSpatial() const
+{
+    int trackIndex = m_selectedTrack;
+    int clipIndex = m_selectedClip;
+    if (!isValidClipIndex(trackIndex, clipIndex)) {
+        trackIndex = -1;
+        for (const QPair<int, int> &pair : m_selection) {
+            if (isValidClipIndex(pair.first, pair.second)) {
+                trackIndex = pair.first;
+                clipIndex = pair.second;
+                break;
+            }
+        }
+        if (trackIndex < 0)
+            return {};
+    }
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    SpatialClipView view;
+    view.available = clipCarriesAudio(clip);
+    if (!view.available)
+        return view;
+
+    const drift::ClipSpatial &spatial = clip.spatial;
+    const drift::TimeUs relative = qBound<drift::TimeUs>(0, m_playheadUs - clip.timelineStart, clip.timelineDuration);
+    const auto keyHere = [relative](const drift::KeyframeTrack<double> &track) {
+        return track.nearestKeyframe(relative, drift::kKeyframeToleranceUs) >= 0;
+    };
+
+    view.enabled = spatial.enabled;
+    const drift::SphericalPosition aim = spatialAimAt(clip, relative);
+    view.direction = aim.azimuthDegrees;
+    view.height = aim.elevationDegrees;
+    view.distance = aim.distance;
+    view.width = drift::spatialValueAt(spatial, drift::kSpatialParams[3], relative);
+    view.roomSend = drift::spatialValueAt(spatial, drift::kSpatialParams[4], relative);
+
+    view.positionKeyed = spatial.x.isAnimated() || spatial.y.isAnimated() || spatial.z.isAnimated();
+    view.positionKeyHere = keyHere(spatial.x) || keyHere(spatial.y) || keyHere(spatial.z);
+    view.widthKeyed = spatial.width.isAnimated();
+    view.widthKeyHere = keyHere(spatial.width);
+    view.roomKeyed = spatial.roomSend.isAnimated();
+    view.roomKeyHere = keyHere(spatial.roomSend);
+    // The three axes are keyed together, so one list serves them; a hand-made file may key one
+    // alone, whose keys then still show.
+    for (const drift::KeyframeTrack<double> *track : {&spatial.x, &spatial.y, &spatial.z}) {
+        for (const drift::KeyframePointView &point : keyframeListToPoints(*track, clip.timelineStart)) {
+            const bool known = std::any_of(view.positionKeys.points.cbegin(), view.positionKeys.points.cend(),
+                                           [&point](const drift::KeyframePointView &have) {
+                                               return std::abs(have.seconds - point.seconds)
+                                                      <= drift::usToSeconds(drift::kKeyframeToleranceUs);
+                                           });
+            if (!known)
+                view.positionKeys.points.append(point);
+        }
+    }
+    std::sort(view.positionKeys.points.begin(), view.positionKeys.points.end(),
+              [](const drift::KeyframePointView &a, const drift::KeyframePointView &b) { return a.seconds < b.seconds; });
+    view.widthKeys = keyframeTrackToView(spatial.width, clip.timelineStart);
+    view.roomKeys = keyframeTrackToView(spatial.roomSend, clip.timelineStart);
+
+    view.orbit = spatial.orbit.enabled;
+    view.orbitSecondsPerTurn = spatial.orbit.secondsPerTurn;
+    view.orbitClockwise = spatial.orbit.clockwise;
+    return view;
 }
 
 const AppController::SelectedClipEffectsCache &AppController::selectedClipEffectsCache() const

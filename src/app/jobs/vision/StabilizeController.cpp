@@ -582,6 +582,7 @@ void StabilizeController::run(int trackIndex, int clipIndex)
                     }
                     if (partnerAudio) {
                         outClip.volume = partnerAudio->volume;
+                        outClip.spatial = partnerAudio->spatial;
                         outClip.audioEffects = partnerAudio->audioEffects;
                     }
                     outClip.linkId.clear();

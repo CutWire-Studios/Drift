@@ -107,6 +107,11 @@
 #include "app/online/marketplace/MarketplaceManifest.h"
 #include "app/online/marketplace/StockInstaller.h"
 
+#include "engine/audio/spatial/EarLibrary.h"
+
+#include <QSettings>
+#include <QTemporaryDir>
+
 #include <cmath>
 #include <cstdio>
 
@@ -120,6 +125,28 @@ QJsonObject checkHomepageArgs(const QString &name, const QJsonObject &args)
 }
 
 } // namespace
+
+// A library in a folder of the test's own and a settings store of its own, for the ears.
+struct EarsScope
+{
+    QTemporaryDir dir;
+    drift::EarLibrary library{dir.path()};
+    QString org = QCoreApplication::organizationName();
+    QString app = QCoreApplication::applicationName();
+
+    EarsScope()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("DriftMcpEars"));
+        QSettings().remove(QStringLiteral("spatial/ears"));
+    }
+    ~EarsScope()
+    {
+        QSettings().remove(QStringLiteral("spatial/ears"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    }
+};
 
 class McpTest : public QObject
 {
@@ -175,6 +202,10 @@ private slots:
     void clipLabelsSurviveSplitsAndFind();
     void setClipLoopRepeatsTheRange();
     void setClipPreservePitch();
+    void setClipSpatialPlacesTheClip();
+    void setClipSpatialRefusesBadArguments();
+    void setSpatialAudioSetsTheProject();
+    void earsAreChosenAndManaged();
     void inspectFiltersTracksAndFields();
     void changeFeedListsEditsBySource();
     void dirtyDetailTellsTimelineFromView();
@@ -566,11 +597,11 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops and the audio chain ops and the equalizer op.
-    QVERIFY2(compactSize < 32300, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops and the audio chain ops and the two 3D sound ops, the ears op and the equalizer op.
+    QVERIFY2(compactSize < 32530, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 15320, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe, scene template and audio chain ops
+    QVERIFY2(briefSize < 15400, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe, scene template and audio chain ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
@@ -7076,7 +7107,7 @@ void McpTest::audioToolboxReturnsSchemas()
     const QJsonObject payload = drift::mcp::toolboxPayload(QStringLiteral("audio"));
     QVERIFY(payload.value(QStringLiteral("ok")).toBool());
     const QJsonArray tools = payload.value(QStringLiteral("tools")).toArray();
-    QCOMPARE(tools.size(), 28);
+    QCOMPARE(tools.size(), 31);
 
     QStringList names;
     for (const QJsonValue &v : tools) {
@@ -7092,6 +7123,9 @@ void McpTest::audioToolboxReturnsSchemas()
     QVERIFY(names.contains(QStringLiteral("split_on_beats")));
     QVERIFY(names.contains(QStringLiteral("snap_clips_to_beats")));
     QVERIFY(names.contains(QStringLiteral("set_volume")));
+    QVERIFY(names.contains(QStringLiteral("set_clip_spatial")));
+    QVERIFY(names.contains(QStringLiteral("set_spatial_audio")));
+    QVERIFY(names.contains(QStringLiteral("manage_ears")));
     QVERIFY(names.contains(QStringLiteral("detect_silence")));
     QVERIFY(names.contains(QStringLiteral("remove_silence")));
     QVERIFY(names.contains(QStringLiteral("analyze_loudness")));
@@ -7612,6 +7646,293 @@ void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
                            {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("positionY")}})
                  .value(QStringLiteral("keys")).toArray().size(),
              3);
+}
+
+static void appendSpatialClips(AppController &state)
+{
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip audio;
+    audio.id = QStringLiteral("clip-audio");
+    audio.type = drift::ClipType::Audio;
+    audio.path = QStringLiteral("/nonexistent/tone.wav");
+    audio.timelineDuration = drift::secondsToUs(4.0);
+    audio.srcOut = audio.timelineDuration;
+    state.project()->tracks()[0].clips.append(audio);
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip muted;
+    muted.id = QStringLiteral("clip-muted");
+    muted.type = drift::ClipType::Video;
+    muted.path = QStringLiteral("/nonexistent/clip.mp4");
+    muted.suppressEmbeddedAudio = true;
+    muted.timelineDuration = drift::secondsToUs(2.0);
+    muted.srcOut = muted.timelineDuration;
+    state.project()->tracks()[1].clips.append(muted);
+    state.project()->ensureTrackIds();
+}
+
+static QJsonObject detailRow(drift::mcp::McpDispatcher &dispatcher, int track)
+{
+    const QJsonObject reply = dispatcher.inspect({{QStringLiteral("clips"), true}, {QStringLiteral("detail"), true}});
+    return reply.value(QStringLiteral("tracks")).toArray().at(track).toObject()
+        .value(QStringLiteral("items")).toArray().first().toObject();
+}
+
+void McpTest::setClipSpatialPlacesTheClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialClips(state);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const QJsonObject &args) { return dispatcher.applyOne(QStringLiteral("set_clip_spatial"), args); };
+    const auto spatial = [&]() -> const drift::ClipSpatial & { return state.project()->tracks().at(0).clips.at(0).spatial; };
+    const QString clip = QStringLiteral("clip-audio");
+
+    // Nothing to report while it is off and untouched.
+    QVERIFY(!detailRow(dispatcher, 0).contains(QStringLiteral("spatial")));
+    QVERIFY(!dispatcher.inspect({}).contains(QStringLiteral("spatial_audio")));
+
+    QJsonObject reply = call({{QStringLiteral("clip"), clip},
+                              {QStringLiteral("enabled"), true},
+                              {QStringLiteral("direction"), 90.0},
+                              {QStringLiteral("height"), 0.0},
+                              {QStringLiteral("distance"), 2.0}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reply).toJson(QJsonDocument::Compact)));
+    QVERIFY(spatial().enabled);
+    QVERIFY(std::abs(reply.value(QStringLiteral("x")).toDouble() - 2.0) < 1e-3);
+    QVERIFY(std::abs(reply.value(QStringLiteral("z")).toDouble()) < 1e-3);
+    QVERIFY(std::abs(reply.value(QStringLiteral("direction")).toDouble() - 90.0) < 1e-3);
+    QVERIFY(std::abs(reply.value(QStringLiteral("distance")).toDouble() - 2.0) < 1e-3);
+    QVERIFY(reply.value(QStringLiteral("enabled")).toBool());
+
+    const QJsonObject row = detailRow(dispatcher, 0);
+    QVERIFY(row.value(QStringLiteral("spatial")).toObject().value(QStringLiteral("enabled")).toBool());
+    QVERIFY(std::abs(row.value(QStringLiteral("spatial")).toObject().value(QStringLiteral("distance")).toDouble() - 2.0) < 1e-3);
+
+    // One call is one undo step, whatever it writes.
+    state.undo();
+    QVERIFY(!spatial().enabled);
+    QVERIFY(!state.undoAvailable());
+    state.redo();
+    QVERIFY(spatial().enabled);
+
+    // x/y/z, width, room and the orbit in one call; omitted parts stay.
+    reply = call({{QStringLiteral("clip"), clip},
+                  {QStringLiteral("x"), -1.0},
+                  {QStringLiteral("y"), 0.5},
+                  {QStringLiteral("z"), 3.0},
+                  {QStringLiteral("width"), 80.0},
+                  {QStringLiteral("room"), 1.5},
+                  {QStringLiteral("orbit"), true},
+                  {QStringLiteral("orbit_seconds_per_turn"), 6.0},
+                  {QStringLiteral("orbit_clockwise"), false}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reply).toJson(QJsonDocument::Compact)));
+    QCOMPARE(spatial().x.staticValue(), -1.0);
+    QCOMPARE(spatial().z.staticValue(), 3.0);
+    QCOMPARE(spatial().width.staticValue(), 80.0);
+    QCOMPARE(spatial().roomSend.staticValue(), 1.5);
+    QVERIFY(spatial().orbit.enabled);
+    QVERIFY(!spatial().orbit.clockwise);
+    QCOMPARE(spatial().orbit.secondsPerTurn, 6.0);
+    QVERIFY(reply.value(QStringLiteral("orbit")).toObject().value(QStringLiteral("enabled")).toBool());
+    QVERIFY(reply.contains(QStringLiteral("placement")));
+    state.undo();
+    QVERIFY(spatial().width.isEmpty());
+    QVERIFY(!spatial().orbit.enabled);
+    QVERIFY(spatial().enabled);
+    state.redo();
+    reply = call({{QStringLiteral("clip"), clip}, {QStringLiteral("orbit_seconds_per_turn"), 0.1}, {QStringLiteral("orbit_phase_degrees"), 90.0}});
+    QVERIFY(reply.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(spatial().orbit.phaseDegrees, 90.0);
+
+    // With a time it keys: all three of the position, and the width.
+    reply = call({{QStringLiteral("clip"), clip}, {QStringLiteral("direction"), -45.0}, {QStringLiteral("width"), 10.0}, {QStringLiteral("at"), 1.5}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reply).toJson(QJsonDocument::Compact)));
+    QCOMPARE(spatial().x.keyframes().size(), 1);
+    QCOMPARE(spatial().y.keyframes().size(), 1);
+    QCOMPARE(spatial().z.keyframes().size(), 1);
+    QCOMPARE(spatial().width.keyframes().size(), 1);
+    QCOMPARE(spatial().x.keyframes().firstKey(), drift::secondsToUs(1.5));
+    QVERIFY(reply.value(QStringLiteral("keyed")).toArray().contains(QStringLiteral("x")));
+
+    // The generic keyframe ops take the same properties.
+    const QJsonObject keys = dispatcher.applyOne(QStringLiteral("list_keyframes"),
+                                                 {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("spatialX")}});
+    QCOMPARE(keys.value(QStringLiteral("keys")).toArray().size(), 1);
+    const QJsonObject wrote = dispatcher.applyOne(
+        QStringLiteral("set_keyframes"),
+        {{QStringLiteral("clip"), clip},
+         {QStringLiteral("keys"), QJsonObject{{QStringLiteral("spatialRoomSend"),
+                                               QJsonArray{QJsonArray{0.0, 0.0}, QJsonArray{2.0, 9.0}}}}}});
+    QVERIFY2(wrote.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(wrote).toJson(QJsonDocument::Compact)));
+    QCOMPARE(spatial().roomSend.keyframes().size(), 2);
+    QCOMPARE(spatial().roomSend.evaluateAt(drift::secondsToUs(2.0)), 2.0); // the room send stops at its maximum
+
+    // Undo takes one call back whole.
+    state.undo();
+    state.undo();
+    QCOMPARE(spatial().x.keyframes().size(), 0);
+
+    // Turning it off keeps the placement, and a default clip is quiet again once reset.
+    reply = call({{QStringLiteral("clip"), clip}, {QStringLiteral("enabled"), false}});
+    QVERIFY(reply.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!spatial().enabled);
+}
+
+void McpTest::setClipSpatialRefusesBadArguments()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialClips(state);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    // Nothing was ever edited, so a refusal leaves nothing to undo.
+    const auto error = [&](const QJsonObject &args) {
+        const QJsonObject reply = dispatcher.applyOne(QStringLiteral("set_clip_spatial"), args);
+        return reply.value(QStringLiteral("error")).toString();
+    };
+    const QString clip = QStringLiteral("clip-audio");
+
+    QCOMPARE(error({{QStringLiteral("clip"), clip}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("x"), 1.0}, {QStringLiteral("direction"), 10.0}}),
+             QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("direction"), 400.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("distance"), 0.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("room"), 3.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("orbit_seconds_per_turn"), 0.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("enabled"), QStringLiteral("yes")}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("pan"), 0.5}}), QStringLiteral("bad_args"));
+    QCOMPARE(error({{QStringLiteral("clip"), QStringLiteral("nope")}, {QStringLiteral("enabled"), true}}), QStringLiteral("not_found"));
+    // A video clip whose sound is switched off has nothing to place.
+    QCOMPARE(error({{QStringLiteral("clip"), QStringLiteral("clip-muted")}, {QStringLiteral("enabled"), true}}),
+             QStringLiteral("unsupported"));
+    state.project()->tracks()[0].locked = true;
+    QCOMPARE(error({{QStringLiteral("clip"), clip}, {QStringLiteral("enabled"), true}}), QStringLiteral("locked"));
+    QVERIFY(!state.project()->tracks().at(0).clips.at(0).spatial.enabled);
+    QVERIFY(!state.undoAvailable());
+}
+
+void McpTest::setSpatialAudioSetsTheProject()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendSpatialClips(state);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const QJsonObject &args) { return dispatcher.applyOne(QStringLiteral("set_spatial_audio"), args); };
+
+    QJsonObject reply = call({{QStringLiteral("output"), QStringLiteral("speakers")}, {QStringLiteral("room"), QStringLiteral("cathedral")}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reply).toJson(QJsonDocument::Compact)));
+    QCOMPARE(reply.value(QStringLiteral("output")).toString(), QStringLiteral("speakers"));
+    QCOMPARE(reply.value(QStringLiteral("room")).toString(), QStringLiteral("cathedral"));
+    QCOMPARE(reply.value(QStringLiteral("ears")).toString(), QStringLiteral("standard"));
+    QVERIFY(!reply.contains(QStringLiteral("ears_missing")));
+    QCOMPARE(reply.value(QStringLiteral("ears_sets")).toArray().size(), 6);
+    QCOMPARE(state.project()->spatialAudio().output, drift::SpatialOutput::Speakers);
+    QCOMPARE(state.project()->spatialAudio().room, drift::SpatialRoomPreset::Cathedral);
+    const QJsonObject summary = dispatcher.inspect({});
+    QCOMPARE(summary.value(QStringLiteral("spatial_audio")).toObject().value(QStringLiteral("room")).toString(),
+             QStringLiteral("cathedral"));
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("audio_summary"), {}).value(QStringLiteral("spatial_audio")).toObject()
+                 .value(QStringLiteral("output")).toString(),
+             QStringLiteral("speakers"));
+
+    // Each field alone, every room.
+    for (const QString &room : {QStringLiteral("none"), QStringLiteral("smallRoom"), QStringLiteral("livingRoom"),
+                                QStringLiteral("studio"), QStringLiteral("hall"), QStringLiteral("cathedral"),
+                                QStringLiteral("outdoors")}) {
+        reply = call({{QStringLiteral("room"), room}});
+        QCOMPARE(reply.value(QStringLiteral("room")).toString(), room);
+        QCOMPARE(reply.value(QStringLiteral("output")).toString(), QStringLiteral("speakers"));
+    }
+    reply = call({{QStringLiteral("output"), QStringLiteral("headphones")}});
+    QCOMPARE(reply.value(QStringLiteral("output")).toString(), QStringLiteral("headphones"));
+    QCOMPARE(state.project()->spatialAudio().room, drift::SpatialRoomPreset::Outdoors);
+
+    state.undo();
+    QCOMPARE(state.project()->spatialAudio().output, drift::SpatialOutput::Speakers);
+
+    QCOMPARE(call({}).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(call({{QStringLiteral("output"), QStringLiteral("surround")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call({{QStringLiteral("room"), QStringLiteral("garage")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(state.project()->spatialAudio().output, drift::SpatialOutput::Speakers);
+
+    // Every change above is an undo step of its own, down to a default project.
+    while (state.undoAvailable())
+        state.undo();
+    QCOMPARE(state.project()->spatialAudio(), drift::SpatialAudioSettings{});
+}
+
+void McpTest::earsAreChosenAndManaged()
+{
+    EarsScope scope;
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setEarLibrary(scope.library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const QString &tool, const QJsonObject &args) { return dispatcher.applyOne(tool, args); };
+    const auto json = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson(QJsonDocument::Compact)); };
+    const QString ball = QStringLiteral(DRIFT_TEST_DATA_DIR "/ears/ball.sofa");
+
+    QJsonObject reply = call(QStringLiteral("set_spatial_audio"), {{QStringLiteral("ears"), QStringLiteral("ears2")}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), json(reply));
+    QCOMPARE(reply.value(QStringLiteral("ears")).toString(), QStringLiteral("ears2"));
+    QCOMPARE(state.project()->spatialAudio().ears, QStringLiteral("ears2"));
+    QCOMPARE(dispatcher.inspect({}).value(QStringLiteral("spatial_audio")).toObject().value(QStringLiteral("ears")).toString(),
+             QStringLiteral("ears2"));
+    reply = call(QStringLiteral("set_spatial_audio"), {{QStringLiteral("ears"), QStringLiteral("custom-nope")}});
+    QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("ears1")));
+    QCOMPARE(state.project()->spatialAudio().ears, QStringLiteral("ears2"));
+
+    reply = call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("import")},
+                                                 {QStringLiteral("path"), ball},
+                                                 {QStringLiteral("name"), QStringLiteral("Ball")}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), json(reply));
+    const QString id = reply.value(QStringLiteral("id")).toString();
+    QVERIFY(id.startsWith(QLatin1String("custom-")));
+    QCOMPARE(reply.value(QStringLiteral("ears")).toString(), id);
+    const QJsonArray sets = reply.value(QStringLiteral("ears_sets")).toArray();
+    QCOMPARE(sets.size(), 7);
+    QCOMPARE(sets.last().toObject().value(QStringLiteral("name")).toString(), QStringLiteral("Ball"));
+    QVERIFY(sets.last().toObject().value(QStringLiteral("imported")).toBool());
+    QVERIFY(!sets.first().toObject().contains(QStringLiteral("imported")));
+
+    reply = call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("rename")},
+                                                 {QStringLiteral("id"), id},
+                                                 {QStringLiteral("name"), QStringLiteral("Round")}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), json(reply));
+    QCOMPARE(reply.value(QStringLiteral("ears_sets")).toArray().last().toObject().value(QStringLiteral("name")).toString(),
+             QStringLiteral("Round"));
+    for (const QString &action : {QStringLiteral("rename"), QStringLiteral("remove")}) {
+        reply = call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), action},
+                                                     {QStringLiteral("id"), QStringLiteral("ears1")},
+                                                     {QStringLiteral("name"), QStringLiteral("x")}});
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("failed"));
+    }
+
+    // Removing the ears in use keeps the id and reports them missing.
+    reply = call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("remove")}, {QStringLiteral("id"), id}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), json(reply));
+    QCOMPARE(reply.value(QStringLiteral("ears")).toString(), id);
+    QVERIFY(reply.value(QStringLiteral("ears_missing")).toBool());
+    QCOMPARE(reply.value(QStringLiteral("ears_sets")).toArray().size(), 6);
+    QVERIFY(dispatcher.inspect({}).value(QStringLiteral("spatial_audio")).toObject().value(QStringLiteral("ears_missing")).toBool());
+
+    // Bad calls.
+    QCOMPARE(call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("import")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("remove")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("rename")}, {QStringLiteral("id"), id}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("shuffle")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    reply = call(QStringLiteral("manage_ears"), {{QStringLiteral("action"), QStringLiteral("import")},
+                                                 {QStringLiteral("path"), QStringLiteral("/nonexistent/none.sofa")}});
+    QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("failed"));
+    QVERIFY(!reply.value(QStringLiteral("detail")).toString().isEmpty());
 }
 
 // An exact time from an agent is not a pointer guess, so snapping does not pull it onto a nearby

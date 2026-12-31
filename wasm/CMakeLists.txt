@@ -83,6 +83,11 @@ add_executable(drift-audio
     ${_audio}/dsp/processors/SoundTouchPitchProcessor.cpp
     ${_audio}/dsp/SpaceReverb.cpp
     ${_audio}/dsp/ParametricEq.cpp
+    ${DRIFT_ROOT}/src/core/spatial/SpatialMath.cpp
+    ${_audio}/spatial/HrtfSet.cpp
+    ${_audio}/spatial/SpatialRoomBus.cpp
+    ${_audio}/spatial/SpatialSource.cpp
+    ${_audio}/spatial/SphereMesh.cpp
     ${_audio}/dsp/AudioEffectFactory.cpp
     ${_audio}/dsp/graph/PedalCatalog.cpp
     ${_audio}/dsp/WavReader.cpp

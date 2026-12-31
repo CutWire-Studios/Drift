@@ -1603,11 +1603,13 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | audioEffectHeader | icon | $semantic.mutedForeground | $semantic.mutedForeground |
 | audioEffectHeader | radius | $metrics.radius.sm | $metrics.radius.sm |
 | audioEffectsInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
+| audioInspector | error | $semantic.destructive | $semantic.destructive |
 | audioInspector | foreground | $semantic.panel.foreground | $semantic.panel.foreground |
 | audioInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | audioInspector | rule | $semantic.panel.border | $semantic.panel.border |
 | audioInspector | ruleOpacity | 0.5 | 0.5 |
 | audioInspector | ruleWidth | $metrics.borderWidth | $metrics.borderWidth |
+| audioInspector | warning | $semantic.warning | $semantic.warning |
 | blendingInspector | foreground | $semantic.panel.foreground | $semantic.panel.foreground |
 | blendingInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | cameraInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |

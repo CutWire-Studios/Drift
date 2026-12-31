@@ -561,6 +561,7 @@ class AppController : public QObject
     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged FINAL)
     Q_PROPERTY(ClipView selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
+    Q_PROPERTY(SpatialClipView selectedClipSpatial READ selectedClipSpatial NOTIFY selectedClipSpatialChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(AudioChainView selectedClipAudioChain READ selectedClipAudioChain NOTIFY selectedClipDataChanged FINAL)
@@ -806,6 +807,7 @@ public:
                               int rotationCorrection) const;
     ClipView selectedClipData() const;
     double selectedClipRotationAtPlayhead() const;
+    SpatialClipView selectedClipSpatial() const;
     QList<EffectView> selectedClipEffects() const;
     QList<EffectView> selectedClipAudioEffects() const;
     AudioChainView selectedClipAudioChain() const;
@@ -1739,6 +1741,25 @@ public:
     // previewSetClipSpeed does; setClipPan is the one-shot for typing or resetting to centre.
     Q_INVOKABLE void previewSetClipPan(int trackIndex, int clipIndex, double pan);
     Q_INVOKABLE void setClipPan(int trackIndex, int clipIndex, double pan);
+    // 3D sound of one clip (a clip with audio; while on it replaces the clip's and the track's pan).
+    // `key` is "direction", "height", "distance", "width", "roomSend" or "orbitSecondsPerTurn". A
+    // position key writes x, y and z together, and keys all three at the playhead when the position is keyframed. previewSet*
+    // coalesces a drag into one undo step like previewSetClipPan; setClipSpatialValue is the one-shot.
+    Q_INVOKABLE void setClipSpatialEnabled(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void previewSetClipSpatialValue(int trackIndex, int clipIndex, const QString &key, double value);
+    Q_INVOKABLE void setClipSpatialValue(int trackIndex, int clipIndex, const QString &key, double value);
+    Q_INVOKABLE void setClipSpatialOrbit(int trackIndex, int clipIndex, bool enabled, double secondsPerTurn,
+                                         bool clockwise);
+    // Adds a key at the playhead, or removes the one there. `which` is "position" (x, y and z
+    // together), "width" or "roomSend".
+    Q_INVOKABLE void toggleClipSpatialKey(int trackIndex, int clipIndex, const QString &which);
+    // The edit behind all of the above and set_clip_spatial. `atSeconds` writes keys at that time;
+    // without it the edit rule applies at the playhead. One undo step; returns an error text, empty
+    // when it worked (also when nothing changed).
+    QString editClipSpatial(int trackIndex, int clipIndex, const SpatialPatch &patch,
+                            std::optional<double> atSeconds = std::nullopt);
+    // Whether the clip has audio to place: an audio clip, or a video clip that has not been muted.
+    static bool clipCarriesAudio(const drift::Clip &clip);
     Q_INVOKABLE void setClipRotationSnap(int trackIndex, int clipIndex, double degrees);
     // Discrete, lossless orientation fix (absolute 0/90/180/270, as the inspector shows it) —
     // distinct from the free decorative "Angle" above. Re-fits the clip's box for the new
@@ -2733,6 +2754,7 @@ signals:
     void sequenceTabsChanged();
     void selectedClipDataChanged();
     void selectedClipRotationAtPlayheadChanged();
+    void selectedClipSpatialChanged();
     void selectedTransitionDataChanged();
     void bookmarksChanged();
     void bookmarkNameEditRequested(int index);
@@ -3373,6 +3395,17 @@ protected:
         ClipView data;
     };
     mutable SelectedClipDataCache m_selectedClipDataCache;
+    // Direction and height of the clip being edited as last defined. A position on the listener or
+    // straight overhead leaves them open, and the sliders must not jump to 0 there.
+    struct SpatialAim {
+        QString clipId;
+        double azimuth = 0.0;
+        double elevation = 0.0;
+    };
+    mutable SpatialAim m_spatialAim;
+    drift::SphericalPosition spatialAimAt(const drift::Clip &clip, drift::TimeUs relativeUs) const;
+    QString applySpatialPatch(drift::Clip &clip, const SpatialPatch &patch, drift::TimeUs relativeUs,
+                              drift::KeyWrite mode);
     // The selected clip's effect stacks. Kept apart from the clip data because nothing in them
     // depends on the playhead, so playback does not rebuild them every frame.
     struct SelectedClipEffectsCache {

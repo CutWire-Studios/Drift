@@ -2722,6 +2722,266 @@ void AppController::setClipPan(int trackIndex, int clipIndex, double pan)
     finishEdit(tr("Clip pan updated"));
 }
 
+namespace {
+// Below this a position leaves its direction (on the listener) or its azimuth (straight overhead) open.
+constexpr double kSpatialOpenMetres = 1e-3;
+constexpr double kSpatialMinDistance = 0.2;
+constexpr double kSpatialMaxDistance = 30.0;
+
+std::optional<SpatialPatch> spatialPatchForKey(const QString &key, double value)
+{
+    SpatialPatch patch;
+    if (key == QLatin1String("direction"))
+        patch.direction = value;
+    else if (key == QLatin1String("height"))
+        patch.height = value;
+    else if (key == QLatin1String("distance"))
+        patch.distance = value;
+    else if (key == QLatin1String("width"))
+        patch.width = value;
+    else if (key == QLatin1String("roomSend"))
+        patch.roomSend = value;
+    else if (key == QLatin1String("orbitSecondsPerTurn"))
+        patch.orbitSecondsPerTurn = value;
+    else
+        return std::nullopt;
+    return patch;
+}
+} // namespace
+
+bool AppController::clipCarriesAudio(const drift::Clip &clip)
+{
+    return clip.type == drift::ClipType::Audio
+           || ((clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Composite)
+               && !clip.suppressEmbeddedAudio);
+}
+
+drift::SphericalPosition AppController::spatialAimAt(const drift::Clip &clip, drift::TimeUs relativeUs) const
+{
+    const drift::Vec3 position{
+        static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[0], relativeUs)),
+        static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[1], relativeUs)),
+        static_cast<float>(drift::spatialValueAt(clip.spatial, drift::kSpatialParams[2], relativeUs))};
+    drift::SphericalPosition aim = drift::toSpherical(position);
+    if (m_spatialAim.clipId != clip.id)
+        m_spatialAim = {clip.id, 0.0, 0.0};
+    if (std::hypot(position.x, position.z) < kSpatialOpenMetres)
+        aim.azimuthDegrees = static_cast<float>(m_spatialAim.azimuth);
+    else
+        m_spatialAim.azimuth = aim.azimuthDegrees;
+    if (aim.distance < kSpatialOpenMetres)
+        aim.elevationDegrees = static_cast<float>(m_spatialAim.elevation);
+    else
+        m_spatialAim.elevation = aim.elevationDegrees;
+    return aim;
+}
+
+QString AppController::applySpatialPatch(drift::Clip &clip, const SpatialPatch &patch, drift::TimeUs relativeUs,
+                                         drift::KeyWrite mode)
+{
+    const bool cartesian = patch.x || patch.y || patch.z;
+    const bool spherical = patch.direction || patch.height || patch.distance;
+    if (cartesian && spherical)
+        return tr("Give the position as x, y, z or as direction, height, distance, not both.");
+    for (const std::optional<double> &number :
+         {patch.x, patch.y, patch.z, patch.direction, patch.height, patch.distance, patch.width, patch.roomSend,
+          patch.orbitSecondsPerTurn, patch.orbitPhaseDegrees}) {
+        if (number && !std::isfinite(*number))
+            return tr("3D sound values must be numbers.");
+    }
+
+    drift::ClipSpatial &spatial = clip.spatial;
+    if (patch.enabled)
+        spatial.enabled = *patch.enabled;
+
+    if (cartesian || spherical) {
+        double position[3];
+        for (int i = 0; i < 3; ++i)
+            position[i] = drift::spatialValueAt(spatial, drift::kSpatialParams[i], relativeUs);
+        if (cartesian) {
+            if (patch.x)
+                position[0] = *patch.x;
+            if (patch.y)
+                position[1] = *patch.y;
+            if (patch.z)
+                position[2] = *patch.z;
+        } else {
+            drift::SphericalPosition aim = spatialAimAt(clip, relativeUs);
+            if (patch.direction)
+                aim.azimuthDegrees = static_cast<float>(std::clamp(*patch.direction, -180.0, 180.0));
+            if (patch.height)
+                aim.elevationDegrees = static_cast<float>(std::clamp(*patch.height, -90.0, 90.0));
+            if (patch.distance)
+                aim.distance = static_cast<float>(std::clamp(*patch.distance, kSpatialMinDistance, kSpatialMaxDistance));
+            m_spatialAim = {clip.id, aim.azimuthDegrees, aim.elevationDegrees};
+            const drift::Vec3 cartesianPosition = drift::toCartesian(aim);
+            position[0] = cartesianPosition.x;
+            position[1] = cartesianPosition.y;
+            position[2] = cartesianPosition.z;
+        }
+        // Once any of the three is keyed, all three are: a position with one axis on keys and the
+        // others loose would move on a key the user never set.
+        const bool keyed = spatial.x.isAnimated() || spatial.y.isAnimated() || spatial.z.isAnimated()
+                           || (mode == drift::KeyWrite::Edit && m_recordKeyframes);
+        for (int i = 0; i < 3; ++i) {
+            const drift::SpatialParam &param = drift::kSpatialParams[i];
+            const drift::KeyframeTrack<double> &track = spatial.*param.track;
+            const drift::KeyWrite axisMode =
+                keyed && !(track.isAnimated() && !track.enabled()) ? drift::KeyWrite::Explicit : mode;
+            writeClipPropValue(clip, spatialPropName(param), relativeUs, position[i], axisMode, m_recordKeyframes);
+        }
+    }
+    if (patch.width)
+        writeClipPropValue(clip, QStringLiteral("spatialWidth"), relativeUs, *patch.width, mode, m_recordKeyframes);
+    if (patch.roomSend)
+        writeClipPropValue(clip, QStringLiteral("spatialRoomSend"), relativeUs, *patch.roomSend, mode,
+                           m_recordKeyframes);
+
+    if (patch.orbitEnabled)
+        spatial.orbit.enabled = *patch.orbitEnabled;
+    if (patch.orbitSecondsPerTurn) {
+        spatial.orbit.secondsPerTurn = std::clamp(*patch.orbitSecondsPerTurn, drift::SpatialOrbitMotion::kMinSecondsPerTurn,
+                                                  drift::SpatialOrbitMotion::kMaxSecondsPerTurn);
+    }
+    if (patch.orbitClockwise)
+        spatial.orbit.clockwise = *patch.orbitClockwise;
+    if (patch.orbitPhaseDegrees)
+        spatial.orbit.phaseDegrees = std::remainder(*patch.orbitPhaseDegrees, 360.0);
+    return {};
+}
+
+QString AppController::editClipSpatial(int trackIndex, int clipIndex, const SpatialPatch &patch,
+                                       std::optional<double> atSeconds)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return tr("No such clip");
+    if (!clipCarriesAudio(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return tr("This clip has no audio to place in 3D.");
+
+    const bool position = patch.x || patch.y || patch.z || patch.direction || patch.height || patch.distance;
+    const bool orbit = patch.orbitEnabled || patch.orbitSecondsPerTurn || patch.orbitClockwise || patch.orbitPhaseDegrees;
+    const int groups = int(patch.enabled.has_value()) + int(position) + int(patch.width.has_value())
+                       + int(patch.roomSend.has_value()) + int(orbit);
+    QString text = tr("Edit 3D sound");
+    if (groups == 1) {
+        if (patch.enabled)
+            text = *patch.enabled ? tr("Turn on 3D sound") : tr("Turn off 3D sound");
+        else if (position)
+            text = tr("Move sound");
+        else if (patch.width)
+            text = tr("Sound width");
+        else if (patch.roomSend)
+            text = tr("Room amount");
+        else
+            text = tr("Sound motion");
+    }
+
+    const drift::Project before = m_project;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    const drift::TimeUs relative =
+        clipRelativeUs(clip, atSeconds ? drift::secondsToUs(*atSeconds) : m_playheadUs);
+    const QString error =
+        applySpatialPatch(clip, patch, relative, atSeconds ? drift::KeyWrite::Explicit : drift::KeyWrite::Edit);
+    if (!error.isEmpty()) {
+        m_project = before;
+        return error;
+    }
+    if (clip.spatial == before.tracks().at(trackIndex).clips.at(clipIndex).spatial)
+        return {};
+    pushProjectEdit(before, text);
+    const bool refusedByLock = m_editRefusedByLock;
+    finishEdit(text);
+    return refusedByLock ? tr("Track is locked") : QString();
+}
+
+void AppController::setClipSpatialEnabled(int trackIndex, int clipIndex, bool enabled)
+{
+    SpatialPatch patch;
+    patch.enabled = enabled;
+    const QString error = editClipSpatial(trackIndex, clipIndex, patch);
+    if (!error.isEmpty())
+        setLastMessage(error, QStringLiteral("warning"));
+}
+
+void AppController::previewSetClipSpatialValue(int trackIndex, int clipIndex, const QString &key, double value)
+{
+    const std::optional<SpatialPatch> patch = spatialPatchForKey(key, value);
+    if (!patch || !isValidClipIndex(trackIndex, clipIndex)
+        || !clipCarriesAudio(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return;
+
+    beginImplicitPreviewDrag(tr("3D sound changed"));
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    if (!applySpatialPatch(clip, *patch, clipRelativeUs(clip, m_playheadUs), drift::KeyWrite::Edit).isEmpty())
+        return;
+    emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("spatial")});
+}
+
+void AppController::setClipSpatialValue(int trackIndex, int clipIndex, const QString &key, double value)
+{
+    const std::optional<SpatialPatch> patch = spatialPatchForKey(key, value);
+    if (!patch)
+        return;
+    const QString error = editClipSpatial(trackIndex, clipIndex, *patch);
+    if (!error.isEmpty())
+        setLastMessage(error, QStringLiteral("warning"));
+}
+
+void AppController::setClipSpatialOrbit(int trackIndex, int clipIndex, bool enabled, double secondsPerTurn,
+                                        bool clockwise)
+{
+    SpatialPatch patch;
+    patch.orbitEnabled = enabled;
+    patch.orbitSecondsPerTurn = secondsPerTurn;
+    patch.orbitClockwise = clockwise;
+    const QString error = editClipSpatial(trackIndex, clipIndex, patch);
+    if (!error.isEmpty())
+        setLastMessage(error, QStringLiteral("warning"));
+}
+
+void AppController::toggleClipSpatialKey(int trackIndex, int clipIndex, const QString &which)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex)
+        || !clipCarriesAudio(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return;
+    QList<const drift::SpatialParam *> params;
+    if (which == QLatin1String("position"))
+        params = {&drift::kSpatialParams[0], &drift::kSpatialParams[1], &drift::kSpatialParams[2]};
+    else if (which == QLatin1String("width"))
+        params = {&drift::kSpatialParams[3]};
+    else if (which == QLatin1String("roomSend"))
+        params = {&drift::kSpatialParams[4]};
+    else
+        return;
+
+    const drift::Project before = m_project;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    bool keyHere = false;
+    for (const drift::SpatialParam *param : params)
+        keyHere = keyHere || (clip.spatial.*param->track).nearestKeyframe(relative, drift::kKeyframeToleranceUs) >= 0;
+
+    for (const drift::SpatialParam *param : params) {
+        drift::KeyframeTrack<double> &track = clip.spatial.*param->track;
+        if (keyHere) {
+            const drift::TimeUs at = track.nearestKeyframe(relative, drift::kKeyframeToleranceUs);
+            if (at < 0)
+                continue;
+            // The last key going takes the animation with it; the value stays where it was.
+            if (track.keyframes().size() == 1)
+                track.setStaticValue(track.keyframes().first().value);
+            track.removeKeyframe(at);
+        } else {
+            writeClipPropValue(clip, spatialPropName(*param), relative,
+                               drift::spatialValueAt(clip.spatial, *param, relative), drift::KeyWrite::Explicit,
+                               m_recordKeyframes);
+        }
+    }
+    const QString text = keyHere ? tr("Remove keyframe") : tr("Add keyframe");
+    pushProjectEdit(before, text);
+    finishEdit(text);
+}
+
 void AppController::setClipRotationSnap(int trackIndex, int clipIndex, double degrees)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())

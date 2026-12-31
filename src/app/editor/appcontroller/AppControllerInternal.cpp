@@ -1526,8 +1526,27 @@ void clearClipPose3d(drift::Clip &clip)
     clip.depthOcclude = false;
 }
 
+QString spatialPropName(const drift::SpatialParam &param)
+{
+    const QString key = QString::fromLatin1(param.key);
+    return QLatin1String("spatial") + key.at(0).toUpper() + QStringView(key).mid(1);
+}
+
+const drift::SpatialParam *spatialParamForProp(const QString &prop)
+{
+    if (!prop.startsWith(QLatin1String("spatial")))
+        return nullptr;
+    for (const drift::SpatialParam &param : drift::kSpatialParams) {
+        if (spatialPropName(param) == prop)
+            return &param;
+    }
+    return nullptr;
+}
+
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop)
 {
+    if (const drift::SpatialParam *param = spatialParamForProp(prop))
+        return &(clip.spatial.*param->track);
     if (prop == QStringLiteral("opacity"))
         return &clip.opacity;
     if (prop == QStringLiteral("positionX"))
@@ -1789,6 +1808,8 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
         drift::KeyframeTrack<double> *kt = transformTrackForProp(clip, prop);
         if (!kt)
             return false;
+        if (const drift::SpatialParam *spatial = spatialParamForProp(prop))
+            value = std::clamp(value, spatial->minimum, spatial->maximum);
         writeKeyframeValue(*kt, relative, value, mode, record);
         // A 3D value written to a flat clip would do nothing, so writing one makes it a 3D layer.
         if (kt == &clip.rotationX || kt == &clip.rotationY || kt == &clip.positionZ
@@ -2061,6 +2082,7 @@ drift::Clip makeAudioCompanionFromVideo(const drift::Clip &videoClip, const QStr
     audio.fadeOutShape = videoClip.fadeOutShape;
     audio.volume = videoClip.volume;
     audio.pan = videoClip.pan;
+    audio.spatial = videoClip.spatial;
     return audio;
 }
 

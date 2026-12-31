@@ -17,12 +17,14 @@ ThemedDialog {
     property bool pasteTransform: true
     property bool pasteSpeed: false
     property bool pasteVolume: false
+    property bool pasteSpatial: false
     property bool pasteEffects: true
     property bool pasteAudioEffects: false
     property bool pasteTransitions: false
     property bool replaceEffects: false
 
     readonly property bool hasAnySelected: pasteTransform || pasteSpeed || pasteVolume
+                                           || pasteSpatial
                                            || pasteEffects || pasteAudioEffects || pasteTransitions
 
     showAccept: hasAnySelected
@@ -35,6 +37,7 @@ ThemedDialog {
         pasteTransform = (clipAttrs.hasTransform !== false)
         pasteSpeed = (clipAttrs.hasSpeed === true)
         pasteVolume = false
+        pasteSpatial = (clipAttrs.hasSpatial === true)
         pasteEffects = (clipAttrs.hasEffects === true)
         pasteAudioEffects = (clipAttrs.hasAudioEffects === true)
         pasteTransitions = (clipAttrs.hasTransitions === true)
@@ -50,6 +53,8 @@ ThemedDialog {
             pasteSpeed = true
         if (clipAttrs.isAudioOrVideo !== false)
             pasteVolume = true
+        if (clipAttrs.hasSpatial === true)
+            pasteSpatial = true
         if (clipAttrs.hasEffects === true)
             pasteEffects = true
         if (clipAttrs.hasAudioEffects === true)
@@ -62,6 +67,7 @@ ThemedDialog {
         pasteTransform = false
         pasteSpeed = false
         pasteVolume = false
+        pasteSpatial = false
         pasteEffects = false
         pasteAudioEffects = false
         pasteTransitions = false
@@ -72,6 +78,7 @@ ThemedDialog {
             "transform": root.pasteTransform,
             "speed": root.pasteSpeed,
             "volume": root.pasteVolume,
+            "spatial": root.pasteSpatial,
             "effects": root.pasteEffects,
             "audioEffects": root.pasteAudioEffects,
             "transitions": root.pasteTransitions,

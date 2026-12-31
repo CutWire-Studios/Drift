@@ -8,6 +8,7 @@
 #include "core/effects/Mask.h"
 #include "core/project/media/MediaAsset.h"
 #include "core/shapes/ShapeStyle.h"
+#include "core/spatial/ClipSpatial.h"
 #include "core/animation/SpeedCurve.h"
 #include "core/project/SubtitleCue.h"
 #include "core/text/TextStyle.h"
@@ -336,6 +337,7 @@ struct Clip
     bool audioEffectsRing = true;
     // Plays the clip without its own audioEffects; those of a lane adjustment still apply.
     bool audioEffectsBypassed = false;
+    ClipSpatial spatial;
     // A placeholder for a clip of a type (or adjustment kind) this build does not know: the clip's JSON
     // as its file has it, written back on save. `type` is then only one its track accepts; the clip is
     // disabled, and locked through generatedBy. Empty for every other clip.

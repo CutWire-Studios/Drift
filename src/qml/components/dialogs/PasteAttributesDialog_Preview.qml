@@ -12,10 +12,11 @@ Item {
         clipAttrs: ({
             hasClip: true, clipName: "sunset-waves", targetClipCount: 3,
             hasTransform: true, hasSpeed: true, speed: 1.5, reverse: true, hasSpeedCurve: false,
-            isAudioOrVideo: true, hasEffects: true, effectCount: 2,
+            isAudioOrVideo: true, hasSpatial: true, hasEffects: true, effectCount: 2,
             hasAudioEffects: true, audioEffectCount: 1, hasTransitions: true, transitionCount: 2
         })
         pasteSpeed: true
+        pasteSpatial: true
         pasteAudioEffects: true
     }
 }

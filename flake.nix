@@ -37,6 +37,15 @@
             hash = "sha256-lW/U1Jk3CmZGYeWPT0vcGS1+Jmo0D6ko221WLkvq9vg=";
           };
 
+          # Reads personal head filters (SOFA) for 3D sound; Drift compiles a dozen of its files. Same
+          # version as DRIFT_MYSOFA_TAG.
+          libmysofa = pkgs.fetchFromGitHub {
+            owner = "hoene";
+            repo = "libmysofa";
+            tag = "v1.3.5";
+            hash = "sha256-HxYSQNk7V0IQaZn/K1MdtSgL+7mxBNNPn7HNors5Vkk=";
+          };
+
           # Headers only: Drift compiles against ONNX Runtime and never links it. The user installs
           # the runtime (CPU, CUDA, WebGPU) as an addon. Same pinned release as
           # cmake/FetchOnnxRuntime.cmake; the GitHub release archives are gone, so this is
@@ -181,6 +190,8 @@
             (lib.cmakeFeature "DRIFT_JUCE_DIR" "${deps.juce}")
             (lib.cmakeBool "DRIFT_FETCH_LIBREMIDI" false)
             (lib.cmakeFeature "DRIFT_LIBREMIDI_DIR" "${deps.libremidi}")
+            (lib.cmakeBool "DRIFT_FETCH_MYSOFA" false)
+            (lib.cmakeFeature "DRIFT_MYSOFA_DIR" "${deps.libmysofa}")
             (lib.cmakeBool "DRIFT_FETCH_SDL" false)
             # A packaged build ships the core effect set; the rest come from the Addon Manager.
             (lib.cmakeBool "DRIFT_BUNDLE_CORE_PACKAGES_ONLY" true)
@@ -226,6 +237,7 @@
               export DRIFT_SKIA_DIR="${deps.skia}"
               export DRIFT_JUCE_DIR="${deps.juce}"
               export DRIFT_LIBREMIDI_DIR="${deps.libremidi}"
+              export DRIFT_MYSOFA_DIR="${deps.libmysofa}"
               export ONNXRUNTIME_ROOT="${deps.onnxruntimeHeaders}"
             '';
           };

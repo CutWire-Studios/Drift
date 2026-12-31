@@ -2322,6 +2322,7 @@ ClipboardAttributes AppController::clipboardAttributes() const
     out.reverse = c.reverse;
 
     out.hasVolume = out.isAudioOrVideo && (!c.volume.isEmpty() || c.fadeInUs > 0 || c.fadeOutUs > 0);
+    out.hasSpatial = out.isAudioOrVideo && c.spatial != drift::ClipSpatial{};
 
     out.hasEffects = !c.effects.isEmpty();
     out.effectCount = int(c.effects.size());
@@ -2363,12 +2364,13 @@ void AppController::pasteAttributes(const PasteAttributeOptions &options)
     const bool pasteTransform = options.transform;
     const bool pasteSpeed = options.speed;
     const bool pasteVolume = options.volume;
+    const bool pasteSpatial = options.spatial;
     const bool pasteEffects = options.effects;
     const bool pasteAudioEffects = options.audioEffects;
     const bool pasteTransitions = options.transitions;
     const bool replaceEffects = options.replaceEffects;
 
-    if (!pasteTransform && !pasteSpeed && !pasteVolume && !pasteEffects && !pasteAudioEffects && !pasteTransitions)
+    if (!pasteTransform && !pasteSpeed && !pasteVolume && !pasteSpatial && !pasteEffects && !pasteAudioEffects && !pasteTransitions)
         return;
 
     QList<QPair<int, int>> pairs;
@@ -2477,6 +2479,15 @@ void AppController::pasteAttributes(const PasteAttributeOptions &options)
             targetClip.fadeInShape = sourceClip.fadeInShape;
             targetClip.fadeOutCurve = sourceClip.fadeOutCurve;
             targetClip.fadeOutShape = sourceClip.fadeOutShape;
+            clipModified = true;
+        }
+
+        if (pasteSpatial && targetHasAudio) {
+            targetClip.spatial = sourceClip.spatial;
+            for (const drift::SpatialParam &param : drift::kSpatialParams) {
+                targetClip.spatial.*param.track =
+                    rescaleKeyframeTrackTimes(sourceClip.spatial.*param.track, srcDurationUs, targetDurationUs);
+            }
             clipModified = true;
         }
 

@@ -182,6 +182,15 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
     }
     if (hasVolume)
         rows << scalarRow(QStringLiteral("volume"), tr("Volume"), QStringLiteral("audio"), tr("Audio"), 0, 2, 2);
+    if (hasVolume && target.spatial.enabled) {
+        const QString group = QStringLiteral("spatial");
+        const QString groupLabel = tr("3D Sound");
+        rows << scalarRow(QStringLiteral("spatialX"), tr("Sound left/right"), group, groupLabel, -100, 100, 2)
+             << scalarRow(QStringLiteral("spatialY"), tr("Sound up/down"), group, groupLabel, -100, 100, 2)
+             << scalarRow(QStringLiteral("spatialZ"), tr("Sound front/back"), group, groupLabel, -100, 100, 2)
+             << scalarRow(QStringLiteral("spatialWidth"), tr("Sound width"), group, groupLabel, 0, 180, 1)
+             << scalarRow(QStringLiteral("spatialRoomSend"), tr("Room amount"), group, groupLabel, 0, 2, 2);
+    }
 
     // Effects and masks live on the adjustment linked to the clip. Video effects and masks
     // are not offered on audio clips, matching KeyframeGraph.supportsProperty.

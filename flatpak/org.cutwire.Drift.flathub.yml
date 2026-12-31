@@ -149,6 +149,8 @@ modules:
         -DDRIFT_JUCE_DIR=juce
         -DDRIFT_FETCH_LIBREMIDI=OFF
         -DDRIFT_LIBREMIDI_DIR=libremidi
+        -DDRIFT_FETCH_MYSOFA=OFF
+        -DDRIFT_MYSOFA_DIR=libmysofa
         -DDRIFT_UPDATE_FEED_URL=
         -DDRIFT_DISTRIBUTION=flathub
         -DDRIFT_AUTO_UPDATE_TRANSLATIONS=OFF
@@ -158,7 +160,7 @@ modules:
     #   DRIFT_FETCH_JUCE=OFF — JUCE is checked out as a source below rather than fetched by CMake:
     #     the build runs with no network, so FetchContent would fail here.
     #   DRIFT_FETCH_LIBREMIDI=OFF — libremidi (MIDI control surfaces) comes in as a source below,
-    #     for the same reason.
+    #     for the same reason. DRIFT_FETCH_MYSOFA=OFF — libmysofa too.
     #   DRIFT_UPDATE_FEED_URL= — Flathub updates this build, so the in-app update check is compiled
     #     out: an app that nags about a version flatpak will fetch on its own is noise the user
     #     cannot act on.
@@ -184,6 +186,92 @@ modules:
         archive-type: tar-gzip
         sha256: 0eafd736286c6e7bb6958d79fce18d42cb654b8e231890d327b7cece379bd156
         dest: juce
+      # Reads personal head filters (SOFA) for 3D sound. File by file, as third_party/sources.lock pins
+      # them: the repository's own archive is 200 MB of test recordings. Keep in step with it.
+      - type: file
+        url: https://deps.cutwire.org/580043f18a3837c780a24dfd62ff5a8b147c5e59a805b4e3c2512e5815babf0f8f2dcce5abbd40f5f8637ab10ded36a0bec6569bcebc6247978796c4497c5cc9
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/LICENSE
+        sha256: 9c8713ccc5d6d93d20c7a1cfcb876e64baf551bfbe67faa4e60d39cda9ffd023
+        dest: libmysofa
+        dest-filename: LICENSE
+      - type: file
+        url: https://deps.cutwire.org/cddb7d8e3d2e9d0544250e40f380686b28533be300749b355baf00e0f23a9b988111bc123f73f1b887ea35239452384b08aae126d15142648d92ec1de2d8769b
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/btree.c
+        sha256: 36e78e053d1e878108fc60d504623011dd0f017b7ce200802bea23ebc8745659
+        dest: libmysofa/src/hdf
+        dest-filename: btree.c
+      - type: file
+        url: https://deps.cutwire.org/5c30f7cd7aaa4ad02aa1a7984085bb6bf2dc2ecb620373382c997326af1d00a20bcad78588566863e17dd503ac6db35a767927cad8cffbfd96f1d43c9af5db72
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/dataobject.c
+        sha256: d3a1a87949d017484a18fa808f8baa14e7cd0cdc217109a6f081116dbda4e291
+        dest: libmysofa/src/hdf
+        dest-filename: dataobject.c
+      - type: file
+        url: https://deps.cutwire.org/e8150de085159b634ff792d61d4945fa1c49d68d352080616f06a6aa40b776c4b467d187911791136214bb6a8c0b07a30966c5239921ec7d6263a0040fbf6133
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/fractalhead.c
+        sha256: 040623348d84c6e8a01eaf1dd5e3cfd8dbf0152dde33f313bf0ac3c4438ee6c5
+        dest: libmysofa/src/hdf
+        dest-filename: fractalhead.c
+      - type: file
+        url: https://deps.cutwire.org/8244e187f0b63d79a5b1524715e71e06a84de855e964c5a6e9d66472579c6ec3688136b8b4be8a5e17bffb742cc576e6ddae3818d07cb24227f2837b77ab693a
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/gcol.c
+        sha256: eee6901aeb66f18338a08ee8d19e1f0fad50c7a3161f604055c63dda1af56389
+        dest: libmysofa/src/hdf
+        dest-filename: gcol.c
+      - type: file
+        url: https://deps.cutwire.org/d58138c4a01cc20a247945ef26010e6f37f538ed627319beec06ec46245cdbc1559b26c023a4fd7084892eee6e37d9de3f1a94ee5f66de8e22e57e67f0d31e9c
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/superblock.c
+        sha256: a7a7a47e8af3e79fa8732eb90ab8626ba5094fd3997f468410abf68e6329551d
+        dest: libmysofa/src/hdf
+        dest-filename: superblock.c
+      - type: file
+        url: https://deps.cutwire.org/5fc414e8875e547edcf05b82748575db9f5055dce0d6f8677d0fc46f6887110f50bf0570d38a5efd29b17fe369cb87c67e4a311faecf4f581e5702428f94058b
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hdf/reader.h
+        sha256: ec6a3a98dacea6b0bbfb56a80ee1f5845b5c5868359346c0b0b457d244bf9ef3
+        dest: libmysofa/src/hdf
+        dest-filename: reader.h
+      - type: file
+        url: https://deps.cutwire.org/7d4f785cad764b5f57fdf3f8ea5a9a75a4f4014734fcc006d80652f601ed166d545c45d1d6302533f6a9ae5363cfdf5c1b51c3eafbdaa1496c325439ed6818b4
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hrtf/reader.c
+        sha256: 7c1cc180b4c051b068dabe38553219f0bd60c271c7c925a042992de4d9e59e8f
+        dest: libmysofa/src/hrtf
+        dest-filename: reader.c
+      - type: file
+        url: https://deps.cutwire.org/5be04b1d1bd4447569c185aeb6e2852200a6303cd7786023f62b6ffb8b9569c9498c9f78d19056a69536ff7d0b1dd7ed988757daab032c737937810bb9472506
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hrtf/tools.c
+        sha256: 55238724d257d3221c6c16bfcf62d6990c176b248ad81786e0f100e172f4fa22
+        dest: libmysofa/src/hrtf
+        dest-filename: tools.c
+      - type: file
+        url: https://deps.cutwire.org/b32293a1f5e47a850ab9c9f59c40637ae2921211339c2b74f539c1247c723cd31e21ae844cb9e92473ca1a2f478b6d2e464f9e289cae2fa8dd6dd07fc05824de
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hrtf/mysofa.h
+        sha256: fe24a1a424dae943624b942723af48b0f345d8d13911be88b0202096e546f834
+        dest: libmysofa/src/hrtf
+        dest-filename: mysofa.h
+      - type: file
+        url: https://deps.cutwire.org/f2dd509e153a9c07bbc2aebced006e8cef9ee9bc13ffd62908df5e22183ca9cc0186577376699db5043c73f7edff0aedf031a2bd27e8de1d3cd7cccd2b5e72ff
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hrtf/portable_endian.h
+        sha256: da61f6c288c67953f0dc7c869495213cc5b5d231de047fe0d40a5589ed4b2411
+        dest: libmysofa/src/hrtf
+        dest-filename: portable_endian.h
+      - type: file
+        url: https://deps.cutwire.org/63d99e36367ef325e380398a6011c918f34fbbdb5b75be7fef30ed8e7d5da4f299c51a03f1b4a46644188af1d204a2728516dd1ed2dba07312270749a3732762
+        mirror-urls:
+          - https://raw.githubusercontent.com/hoene/libmysofa/6cc5b15a73e9bd97810d03767082edda7f315881/src/hrtf/tools.h
+        sha256: 2fb4fa5f73609ab963fbd5c94f24fd2411d45ebec138b4af48d82ba75b3fb59e
+        dest: libmysofa/src/hrtf
+        dest-filename: tools.h
       # MIDI for control surfaces. Keep the commit in step with DRIFT_LIBREMIDI_TAG and libremidi@ in
       # third_party/sources.lock.
       - type: archive

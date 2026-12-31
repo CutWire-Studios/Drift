@@ -684,6 +684,8 @@ void detachClip(Clip &clip)
     clip.anchorY.detachSharedData();
     clip.anchorZ.detachSharedData();
     clip.volume.detachSharedData();
+    for (const SpatialParam &param : kSpatialParams)
+        (clip.spatial.*param.track).detachSharedData();
     clip.light.intensity.detachSharedData();
     clip.light.range.detachSharedData();
     clip.light.cone.detachSharedData();
@@ -1294,6 +1296,7 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     project.setFps(doc.fps);
     project.setResolution(doc.width, doc.height);
     project.setSampleRate(doc.sampleRate);
+    project.setSpatialAudio(doc.spatialAudio);
     project.setBackground(doc.background);
 
     for (SavedAsset &entry : doc.assets) {
@@ -1591,6 +1594,7 @@ ProjectDoc Project::toDoc(bool includeTranscripts) const
     doc.width = m_width;
     doc.height = m_height;
     doc.sampleRate = m_sampleRate;
+    doc.spatialAudio = m_spatialAudio;
     doc.background = m_background;
     doc.bookmarks = m_bookmarks;
     doc.rhythm = m_rhythm;
@@ -1836,6 +1840,8 @@ qint64 clipKeyframeBytes(const Clip &clip)
           &clip.light.intensity, &clip.light.range, &clip.light.cone, &clip.light.rotation,
           &clip.lens.focusDistance, &clip.lens.fStop, &clip.lens.fogStart, &clip.lens.fogDensity})
         bytes += keyframeBytes(*track);
+    for (const SpatialParam &param : kSpatialParams)
+        bytes += keyframeBytes(clip.spatial.*param.track);
     return bytes;
 }
 

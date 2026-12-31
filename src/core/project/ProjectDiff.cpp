@@ -364,6 +364,8 @@ ProjectDiff diffProjects(const Project &from, const Project &to)
         diff.settings.append(QStringLiteral("resolution"));
     if (from.sampleRate() != to.sampleRate())
         diff.settings.append(QStringLiteral("sample_rate"));
+    if (from.spatialAudio() != to.spatialAudio())
+        diff.settings.append(QStringLiteral("spatial_audio"));
     const Background &bgA = from.background();
     const Background &bgB = to.background();
     if (bgA.kind != bgB.kind || bgA.color != bgB.color || !qFuzzyCompare(bgA.blurStrength, bgB.blurStrength)
