@@ -883,6 +883,7 @@ void ClipReader::close()
     m_audioPositioned = false;
     m_audioNextPtsUs = 0;
     m_audioLeftover.clear();
+    m_audioBehind = 0;
     m_path.clear();
     syncOpenCount();
 }
@@ -960,6 +961,7 @@ void ClipReader::setAudioStreamOrdinal(int ordinal)
     m_audioPositioned = false;
     m_audioNextPtsUs = 0;
     m_audioLeftover.clear();
+    m_audioBehind = 0;
 
     int audioCount = 0;
     for (unsigned i = 0; i < m_fmt->nb_streams; ++i) {
@@ -2325,15 +2327,30 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
     // left off — no per-buffer seek, no resampler reset, no glitching.
     const bool rateChanged = m_outputSampleRate != outputSampleRate;
     m_outputSampleRate = outputSampleRate;
-    const bool needSeek = rateChanged || !m_audioPositioned
-                          || sourceStartUs < m_audioNextPtsUs - kAudioSeekToleranceUs
-                          || sourceStartUs > m_audioNextPtsUs + kAudioForwardSeekThresholdUs;
+    bool needSeek = rateChanged || !m_audioPositioned
+                    || sourceStartUs > m_audioNextPtsUs + kAudioForwardSeekThresholdUs;
+    if (!needSeek) {
+        const drift::TimeUs backUs = m_audioNextPtsUs - sourceStartUs;
+        if (backUs > kAudioPositionJitterUs) {
+            const int64_t backFrames = (backUs * outputSampleRate + drift::kUsPerSecond / 2) / drift::kUsPerSecond;
+            if (backFrames <= m_audioBehind) {
+                m_audioBehind -= static_cast<int>(backFrames);
+                m_audioNextPtsUs = sourceStartUs;
+            } else {
+                needSeek = true;
+            }
+        } else if (backUs >= -kAudioPositionJitterUs) {
+            // Follow the caller's rounding, or it adds up over a long read until it looks like a jump.
+            m_audioNextPtsUs = sourceStartUs;
+        }
+    }
 
     bool alignToStart = false;
     if (needSeek) {
         if (!seekAudioStream(sourceStartUs)) // flushes the codec and frees m_swr
             return 0;
         m_audioLeftover.clear();
+        m_audioBehind = 0;
         m_audioPositioned = true;
         alignToStart = true;
     }
@@ -2362,7 +2379,7 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
     int pendingDrop = 0; // leading output frames to discard so playback starts at sourceStartUs
     bool sentFlush = false;
 
-    while (m_audioLeftover.size() < sampleCount * 2) {
+    while (m_audioLeftover.size() < (m_audioBehind + static_cast<qsizetype>(sampleCount)) * 2) {
         const int rc = avcodec_receive_frame(m_audioCtx.get(), frame.get());
         if (rc == AVERROR(EAGAIN)) {
             if (sentFlush)
@@ -2416,11 +2433,13 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
     frame.reset();
     packet.reset();
 
-    const int outFrames = qMin(sampleCount, static_cast<int>(m_audioLeftover.size() / 2));
+    const int outFrames = qMin(sampleCount, static_cast<int>(m_audioLeftover.size() / 2) - m_audioBehind);
     if (outFrames > 0) {
-        std::memcpy(interleavedStereoOut, m_audioLeftover.constData(),
+        std::memcpy(interleavedStereoOut, m_audioLeftover.constData() + static_cast<qsizetype>(m_audioBehind) * 2,
                     static_cast<size_t>(outFrames) * 2 * sizeof(float));
-        m_audioLeftover.remove(0, outFrames * 2);
+        const int returned = m_audioBehind + outFrames;
+        m_audioBehind = qMin(returned, static_cast<int>(kAudioRewindUs * outputSampleRate / drift::kUsPerSecond));
+        m_audioLeftover.remove(0, static_cast<qsizetype>(returned - m_audioBehind) * 2);
         m_audioNextPtsUs += static_cast<drift::TimeUs>(outFrames) * drift::kUsPerSecond / outputSampleRate;
     }
     return outFrames;

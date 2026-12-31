@@ -410,6 +410,7 @@ private slots:
     void clipReaderAudioSequential();
     void audioStreamsAreIndependentPerStreamId();
     void audioStreamResetRepositionsShortForwardSeek();
+    void audioShortBackwardJumpReturnsRequestedAudio();
     void audioMixerOverlappingSameFileClips();
     void videoStreamsDoNotReseekPerFrame();
     void approximatePreviewStopsAtKeyframe();
@@ -9787,6 +9788,49 @@ void EngineTest::audioStreamResetRepositionsShortForwardSeek()
 
     QVERIFY2(interleavedRmsError(expected, got, 0, kChunk) < 0.02,
              "audio did not reposition after the stream reset");
+}
+
+// A step back of up to 50 ms used to count as ordinary playback, so the audio that came back was
+// late by the size of the step. A reversed clip steps back by two blocks every time.
+void EngineTest::audioShortBackwardJumpReturnsRequestedAudio()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = makeSweepAudio(dir);
+    if (path.isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+
+    constexpr int kRate = 48000;
+    constexpr int kChunk = 960; // 20 ms, a whole number of microseconds
+    constexpr int kChunks = 20;
+    QVector<float> whole(kChunk * kChunks * 2, 0.0f);
+    {
+        ClipReader ref;
+        QVERIFY(ref.open(path));
+        QCOMPARE(ref.readAudioInterleaved(0, kChunk * kChunks, kRate, whole.data()), kChunk * kChunks);
+    }
+
+    ClipReader reader;
+    QVERIFY(reader.open(path));
+    QVector<float> got(kChunk * 2);
+    const auto worstError = [&](int startFrame) {
+        std::fill(got.begin(), got.end(), 0.0f);
+        const drift::TimeUs startUs = static_cast<drift::TimeUs>(startFrame) * drift::kUsPerSecond / kRate;
+        if (reader.readAudioInterleaved(startUs, kChunk, kRate, got.data()) != kChunk)
+            return 2.0f;
+        float worst = 0.0f;
+        for (int i = 0; i < kChunk * 2; ++i)
+            worst = std::max(worst, std::abs(got[i] - whole[startFrame * 2 + i]));
+        return worst;
+    };
+
+    // 12 ms back in the middle of forward playback, which then carries on from there.
+    for (int start : {0, 960, 1920, 2880, 3264, 4224, 5184})
+        QVERIFY2(worstError(start) < 1e-4f, qPrintable(QStringLiteral("forward block at frame %1").arg(start)));
+
+    reader.invalidateAudioPosition(); // what a seek in the timeline does
+    for (int c = kChunks - 1; c >= 0; --c)
+        QVERIFY2(worstError(c * kChunk) < 1e-4f, qPrintable(QStringLiteral("reversed block %1").arg(c)));
 }
 
 // The bug this whole change exists for: two clips cut from one file, overlapping on a track, read
