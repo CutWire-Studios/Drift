@@ -91,20 +91,23 @@ QList<InterchangeFormat> buildFormats()
                             untranslated(QT_TRANSLATE_NOOP("Interchange", "Only the first stack is read.")),
                             untranslated(QT_TRANSLATE_NOOP("Interchange", "Resolution and frame rate are guessed when the file does not say."))}));
 
-    const QStringList exportGaps = {untranslated(QT_TRANSLATE_NOOP("Interchange", "Effects, transitions and keyframes are not written.")),
-                                    untranslated(QT_TRANSLATE_NOOP("Interchange", "Speed changes and text clips are not written.")),
-                                    untranslated(QT_TRANSLATE_NOOP("Interchange", "Nested sequences and other sequences are not written."))};
+    const QStringList fcpxmlOtioGaps = {
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Effects, transitions, speed curves and animated keyframes are not written.")),
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Nested sequences and other sequences are not written."))};
+    const QStringList edlBaseGaps = {
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Effects, transitions and keyframes are not written.")),
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Speed changes and text clips are not written.")),
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Nested sequences and other sequences are not written."))};
 
-    QStringList fcpxmlGaps = exportGaps;
     rows.append(makeFormat(QStringLiteral("fcpxml"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Final Cut Pro XML")), {QStringLiteral("fcpxml")}, false,
-                           fcpxmlGaps));
+                           fcpxmlOtioGaps));
 
-    QStringList edlGaps = exportGaps;
+    QStringList edlGaps = edlBaseGaps;
     edlGaps.append(untranslated(QT_TRANSLATE_NOOP("Interchange", "Disabled clips are dropped.")));
     rows.append(makeFormat(QStringLiteral("edl"), untranslated(QT_TRANSLATE_NOOP("Interchange", "CMX 3600 EDL")), {QStringLiteral("edl")}, false, edlGaps));
 
     rows.append(makeFormat(QStringLiteral("otio"), untranslated(QT_TRANSLATE_NOOP("Interchange", "OpenTimelineIO")), {QStringLiteral("otio")}, false,
-                           exportGaps));
+                           fcpxmlOtioGaps));
 
     rows.append(makeFormat(QStringLiteral("tsv"), untranslated(QT_TRANSLATE_NOOP("Interchange", "VEGAS markers (TSV)")), {QStringLiteral("txt")}, false,
                            {untranslated(QT_TRANSLATE_NOOP("Interchange", "Only markers and regions are written; clips are not exported."))}));
@@ -206,6 +209,7 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
     }
 
     const bool edl = formatId == QLatin1String("edl");
+    const bool richExport = (formatId == QLatin1String("fcpxml") || formatId == QLatin1String("otio"));
     for (const Track &track : project.tracks()) {
         const QString trackName = track.name;
         if (track.isAdjustment()) {
@@ -223,21 +227,30 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
                 continue;
             }
             if (clip.type == ClipType::Text) {
-                drop("text", QT_TRANSLATE_NOOP("Interchange", "Text clips are not written with their text."), clip.name, clip.timelineStart);
+                if (!richExport)
+                    drop("text", QT_TRANSLATE_NOOP("Interchange", "Text clips are not written with their text."), clip.name, clip.timelineStart);
                 continue;
             }
             if (clip.type == ClipType::Composite || !clip.sequenceId.isEmpty())
                 drop("nested", QT_TRANSLATE_NOOP("Interchange", "Nested sequence clips are not written."), clip.name, clip.timelineStart);
             if (!clip.effects.isEmpty() || !clip.audioEffects.isEmpty())
                 drop("effect", QT_TRANSLATE_NOOP("Interchange", "Effects are not written."), clip.name, clip.timelineStart);
-            if (clip.hasSpeedCurve() || clip.reverse || !qFuzzyCompare(clip.effectiveSpeed(), 1.0))
+            if (clip.hasSpeedCurve() || (!richExport && (clip.reverse || !qFuzzyCompare(clip.effectiveSpeed(), 1.0))))
                 drop("speed", QT_TRANSLATE_NOOP("Interchange", "Speed changes are not written; the clip plays at normal speed."), clip.name,
                      clip.timelineStart);
-            if (!clip.opacity.isEmpty() || !clip.positionX.isEmpty() || !clip.positionY.isEmpty()
-                || !clip.scaleX.isEmpty() || !clip.scaleY.isEmpty() || !clip.rotation.isEmpty()
-                || !clip.rotationX.isEmpty() || !clip.rotationY.isEmpty() || !clip.positionZ.isEmpty()
-                || !clip.perspective.isEmpty() || !clip.anchorX.isEmpty() || !clip.anchorY.isEmpty()
-                || !clip.anchorZ.isEmpty() || !clip.volume.isEmpty())
+            const bool hasAnimatedKeyframes = richExport
+                ? (clip.opacity.keyframes().size() > 1 || clip.positionX.keyframes().size() > 1
+                   || clip.positionY.keyframes().size() > 1 || clip.scaleX.keyframes().size() > 1
+                   || clip.scaleY.keyframes().size() > 1 || clip.rotation.keyframes().size() > 1
+                   || !clip.rotationX.isEmpty() || !clip.rotationY.isEmpty() || !clip.positionZ.isEmpty()
+                   || !clip.perspective.isEmpty() || !clip.anchorX.isEmpty() || !clip.anchorY.isEmpty()
+                   || !clip.anchorZ.isEmpty() || clip.volume.keyframes().size() > 1)
+                : (!clip.opacity.isEmpty() || !clip.positionX.isEmpty() || !clip.positionY.isEmpty()
+                   || !clip.scaleX.isEmpty() || !clip.scaleY.isEmpty() || !clip.rotation.isEmpty()
+                   || !clip.rotationX.isEmpty() || !clip.rotationY.isEmpty() || !clip.positionZ.isEmpty()
+                   || !clip.perspective.isEmpty() || !clip.anchorX.isEmpty() || !clip.anchorY.isEmpty()
+                   || !clip.anchorZ.isEmpty() || !clip.volume.isEmpty());
+            if (hasAnimatedKeyframes)
                 drop("keyframes", QT_TRANSLATE_NOOP("Interchange", "Keyframes are not written."), clip.name, clip.timelineStart);
         }
 
