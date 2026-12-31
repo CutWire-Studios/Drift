@@ -23,6 +23,8 @@ QString fieldName(const QString &key)
         {QStringLiteral("sourceFrameAngle"), QStringLiteral("crop")},
         {QStringLiteral("effects"), QStringLiteral("effects")},
         {QStringLiteral("audioEffects"), QStringLiteral("effects")},
+        {QStringLiteral("audioEffectsRing"), QStringLiteral("effects")},
+        {QStringLiteral("audioEffectsBypassed"), QStringLiteral("effects")},
         {QStringLiteral("positionX"), QStringLiteral("transform")},
         {QStringLiteral("positionY"), QStringLiteral("transform")},
         {QStringLiteral("scaleX"), QStringLiteral("transform")},

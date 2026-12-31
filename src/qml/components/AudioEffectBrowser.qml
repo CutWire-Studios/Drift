@@ -15,6 +15,8 @@ Column {
     // The section at the top of the grid; showCategory() scrolls to one.
     readonly property string activeCategory: presetGrid.currentSectionId
     function showCategory(id) { presetGrid.scrollToSection(id) }
+    // "My chains": saved audio effect stacks instead of the preset grid.
+    property bool showChains: false
     property alias searchText: search.text
     readonly property string query: search.text.trim().toLowerCase()
     function applyPreset(effectId) {
@@ -69,8 +71,22 @@ Column {
             height: Theme.phone ? 0 : Theme.spacingSm
         }
 
+        Row {
+            id: modeRow
+            x: 12
+            height: modeChip.height + Theme.spacingSm
+            ThemedChip {
+                id: modeChip
+                text: qsTr("My chains")
+                selected: root.showChains
+                tooltip: qsTr("Audio effect stacks you saved with Save chain")
+                onClicked: root.showChains = !root.showChains
+            }
+        }
+
         AssetCategoryChips {
             id: categoryChips
+            visible: !root.showChains
             flickable: presetGrid
             width: parent.width
             sections: presetGrid.visibleSections
@@ -79,9 +95,18 @@ Column {
             onCategoryActivated: (categoryId) => presetGrid.scrollToSection(categoryId)
         }
 
-        Item {
+        EffectStacksSection {
+            visible: root.showChains
+            audioOnly: true
             width: parent.width
-            height: Math.max(0, parent.height - search.height - chipsGap.height
+            height: root.showChains ? Math.max(0, parent.height - search.height - chipsGap.height
+                                                 - modeRow.height) : 0
+        }
+
+        Item {
+            visible: !root.showChains
+            width: parent.width
+            height: Math.max(0, parent.height - search.height - chipsGap.height - modeRow.height
                              - categoryChips.height)
 
             Text {

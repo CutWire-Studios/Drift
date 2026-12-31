@@ -244,6 +244,7 @@ private slots:
     void listingOpsSurviveApply();
     void listEffectsNamesEnumOptions();
     void effectPresetHousekeeping();
+    void audioChainOps();
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
@@ -564,11 +565,11 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops.
-    QVERIFY2(compactSize < 31900, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops and the audio chain ops.
+    QVERIFY2(compactSize < 32250, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 15200, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe and scene template ops
+    QVERIFY2(briefSize < 15300, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe, scene template and audio chain ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
@@ -13302,6 +13303,68 @@ void McpTest::effectPresetHousekeeping()
     const QJsonObject imported = call("import_effect_preset", {{QStringLiteral("path"), file}});
     QVERIFY2(imported.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(imported).toJson()));
     QCOMPARE(presetCount(imported.value(QStringLiteral("id")).toString(), "effectCount"), 1);
+}
+
+void McpTest::audioChainOps()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::EffectStackStore::storePath());
+        drift::EffectStackStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::EffectStackStore::storePath());
+    drift::EffectStackStore::instance().reload();
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("chained");
+    clip.type = drift::ClipType::Video;
+    clip.timelineDuration = drift::secondsToUs(2.0);
+    clip.srcOut = clip.timelineDuration;
+    state.project()->tracks()[0].clips.append(clip);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const QString id = QStringLiteral("chained");
+
+    // No audio effects yet: chain ops fail instead of minting a lane.
+    QCOMPARE(call("set_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("bypass"), true}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(call("save_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("label"), QStringLiteral("x")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY(call("add_audio_effect", {{QStringLiteral("clip"), id}, {QStringLiteral("effect"), QStringLiteral("space.autopan")}})
+                .value(QStringLiteral("ok")).toBool());
+
+    QCOMPARE(call("set_audio_chain", {{QStringLiteral("clip"), id}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call("set_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("bypass"), QStringLiteral("yes")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject bypass = call("set_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("bypass"), true},
+                                                        {QStringLiteral("ring"), false}});
+    QVERIFY2(bypass.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(bypass).toJson()));
+    QVERIFY(state.selectedClipAudioChain().bypassed || !state.selectedClipAudioChain().ring);
+    const QJsonObject swap = call("set_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("swap_ab"), true}});
+    QVERIFY2(swap.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(swap).toJson()));
+
+    QCOMPARE(call("apply_audio_effect_preset", {{QStringLiteral("clip"), id}, {QStringLiteral("effect_index"), 0},
+                                                {QStringLiteral("preset"), QStringLiteral("no-such")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(call("sync_audio_effect_tempo", {{QStringLiteral("clip"), id}, {QStringLiteral("effect_index"), 0},
+                                              {QStringLiteral("key"), QStringLiteral("rate")}, {QStringLiteral("division"), QStringLiteral("1/4")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+
+    const QJsonObject saved = call("save_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("label"), QStringLiteral("Wobble")}});
+    QVERIFY2(saved.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(saved).toJson()));
+    const QString presetId = saved.value(QStringLiteral("id")).toString();
+    const QJsonObject applied = call("apply_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("preset"), presetId}});
+    QVERIFY2(applied.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(applied).toJson()));
+    QCOMPARE(call("apply_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("preset"), QStringLiteral("nope")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
 }
 
 void McpTest::textResultRoundsNumbers()

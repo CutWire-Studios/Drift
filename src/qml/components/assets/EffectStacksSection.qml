@@ -10,9 +10,12 @@ Item {
     // A QVariantList from an invokable is not reactive, so the section is refreshed by poking this
     // counter from the controller's signal.
     property int presetsTick: 0
+    // The Audio FX browser's "My chains": only saved stacks that hold audio effects, and applying
+    // one adds just its audio half.
+    property bool audioOnly: false
     readonly property var presets: {
         Reactive.dependsOn(root.presetsTick)
-        return EditorState.userEffectPresets()
+        return root.audioOnly ? EditorState.userAudioChainPresets() : EditorState.userEffectPresets()
     }
 
     Connections {
@@ -38,7 +41,10 @@ Item {
     function applyStack(preset) {
         if (EditorState.selectedClip < 0)
             return
-        EditorState.applyEffectPreset(EditorState.selectedTrack, EditorState.selectedClip, preset.id)
+        if (root.audioOnly)
+            EditorState.applyAudioChainPreset(EditorState.selectedTrack, EditorState.selectedClip, preset.id)
+        else
+            EditorState.applyEffectPreset(EditorState.selectedTrack, EditorState.selectedClip, preset.id)
     }
 
     EmptyState {
@@ -47,8 +53,9 @@ Item {
         visible: root.presets.length === 0
         compact: true
         glyph: Theme.icons.layers
-        title: qsTr("No saved presets")
-        hint: qsTr("Tune a clip's effects, then use “Save as preset…” in the properties Effects tab to keep them here.")
+        title: root.audioOnly ? qsTr("No saved chains") : qsTr("No saved presets")
+        hint: root.audioOnly ? qsTr("Tune a clip's audio effects, then use “Save chain” in the properties Audio tab to keep them here.")
+                             : qsTr("Tune a clip's effects, then use “Save as preset…” in the properties Effects tab to keep them here.")
         actionText: qsTr("Import")
         onActionTriggered: root.importStack()
     }

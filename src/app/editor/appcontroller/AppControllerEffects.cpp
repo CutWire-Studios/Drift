@@ -16,6 +16,7 @@
 #include "engine/face/props/FacePropImport.h"
 #include "core/storage/StorageManager.h"
 
+#include <cmath>
 #include <QClipboard>
 #include <QGuiApplication>
 
@@ -1616,6 +1617,21 @@ QList<AudioEffectItem> AppController::audioEffectCatalog() const
         item.thumbnailPath = def.thumbnailPath;
         item.user = isUserPackageDir(def.packageDir, QStringLiteral("audio-effects"));
         item.params = catalogParams(def.parameters);
+        for (EffectCatalogParam &param : item.params) {
+            const AudioParamMeta meta = def.paramMeta.value(param.key);
+            param.advanced = meta.advanced;
+            param.unit = meta.unit;
+            param.logScale = meta.logScale;
+            param.tempoSync = meta.tempoSync;
+        }
+        for (const AudioEffectPreset &preset : def.presets) {
+            QVariantMap values;
+            for (auto it = preset.values.constBegin(); it != preset.values.constEnd(); ++it)
+                values.insert(it.key(), it.value());
+            item.presets.append(QVariantMap{{QStringLiteral("id"), preset.id},
+                                            {QStringLiteral("displayName"), preset.displayName},
+                                            {QStringLiteral("values"), values}});
+        }
         out.append(item);
     }
     return out;
@@ -1816,6 +1832,195 @@ bool AppController::setAudioEffectParam(int trackIndex, int clipIndex, int effec
         return true;
     pushProjectEdit(before, tr("Edit audio effect"));
     finishEdit(tr("Audio effect updated"));
+    return true;
+}
+
+namespace {
+
+bool sameEffectStack(const QList<drift::Effect> &a, const QList<drift::Effect> &b)
+{
+    if (a.size() != b.size())
+        return false;
+    for (qsizetype i = 0; i < a.size(); ++i) {
+        if (a.at(i).catalogId != b.at(i).catalogId || a.at(i).enabled != b.at(i).enabled
+            || a.at(i).parameters != b.at(i).parameters || a.at(i).paramKeyframes != b.at(i).paramKeyframes)
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
+bool AppController::applyAudioEffectPreset(int trackIndex, int clipIndex, int effectIndex,
+                                           const QString &presetId)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return false;
+    if (!redirectToEffectHost(&trackIndex, &clipIndex, drift::AdjustmentKind::AudioEffects,
+                              /*create=*/false)) {
+        return false;
+    }
+    const drift::Clip &host = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (effectIndex < 0 || effectIndex >= host.audioEffects.size())
+        return false;
+    const AudioEffectEntry *def = audioEffectDefForId(host.audioEffects.at(effectIndex).catalogId);
+    if (!def)
+        return false;
+    const AudioEffectPreset *preset = nullptr;
+    for (const AudioEffectPreset &candidate : def->presets) {
+        if (candidate.id == presetId)
+            preset = &candidate;
+    }
+    if (!preset)
+        return false;
+
+    const drift::Project before = m_project;
+    drift::Effect &effect = m_project.tracks()[trackIndex].clips[clipIndex].audioEffects[effectIndex];
+    const QMap<QString, QVariant> was = effect.parameters;
+    for (auto it = preset->values.constBegin(); it != preset->values.constEnd(); ++it)
+        effect.parameters.insert(it.key(), it.value());
+    if (effect.parameters == was)
+        return true;
+    pushProjectEdit(before, tr("Apply audio effect preset"));
+    finishEdit(tr("Audio effect preset applied"));
+    return true;
+}
+
+bool AppController::setAudioEffectTempoSync(int trackIndex, int clipIndex, int effectIndex,
+                                            const QString &key, const QString &division)
+{
+    if (!beatsAvailable() || m_beatAnalysis.bpm <= 0.0)
+        return false;
+    int hostTrack = trackIndex;
+    int hostClip = clipIndex;
+    if (!redirectToEffectHost(&hostTrack, &hostClip, drift::AdjustmentKind::AudioEffects,
+                              /*create=*/false)) {
+        return false;
+    }
+    const drift::Clip &host = m_project.tracks().at(hostTrack).clips.at(hostClip);
+    if (effectIndex < 0 || effectIndex >= host.audioEffects.size())
+        return false;
+    const AudioEffectEntry *def = audioEffectDefForId(host.audioEffects.at(effectIndex).catalogId);
+    if (!def || !def->paramMeta.value(key).tempoSync)
+        return false;
+    for (const drift::EffectParamSpec &spec : def->parameters) {
+        if (spec.key != key)
+            continue;
+        const double ms = audioTempoSyncMs(m_beatAnalysis.bpm, division, spec.max);
+        if (ms <= 0.0)
+            return false;
+        return setAudioEffectParam(trackIndex, clipIndex, effectIndex, key, qMax(ms, spec.min));
+    }
+    return false;
+}
+
+// The mixer reads both switches from the media clip the chain is for, not from the adjustment
+// that holds the stack, so they are kept there. Needs a stack to switch.
+bool AppController::setAudioEffectsBypassed(int trackIndex, int clipIndex, bool bypassed)
+{
+    if (!effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects))
+        return false;
+    const drift::ClipRef source = sourceClipRef(trackIndex, clipIndex);
+    if (source.trackIndex < 0)
+        return false;
+    if (m_project.tracks().at(source.trackIndex).clips.at(source.clipIndex).audioEffectsBypassed == bypassed)
+        return true;
+    const drift::Project before = m_project;
+    m_project.tracks()[source.trackIndex].clips[source.clipIndex].audioEffectsBypassed = bypassed;
+    pushProjectEdit(before, bypassed ? tr("Bypass audio effects") : tr("Enable audio effects"));
+    finishEdit(bypassed ? tr("Audio effects bypassed") : tr("Audio effects enabled"));
+    return true;
+}
+
+bool AppController::setAudioEffectsRing(int trackIndex, int clipIndex, bool ring)
+{
+    if (!effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects))
+        return false;
+    const drift::ClipRef source = sourceClipRef(trackIndex, clipIndex);
+    if (source.trackIndex < 0)
+        return false;
+    if (m_project.tracks().at(source.trackIndex).clips.at(source.clipIndex).audioEffectsRing == ring)
+        return true;
+    const drift::Project before = m_project;
+    m_project.tracks()[source.trackIndex].clips[source.clipIndex].audioEffectsRing = ring;
+    pushProjectEdit(before, ring ? tr("Let audio effects ring") : tr("Cut audio effects at clip end"));
+    finishEdit(ring ? tr("Audio effects ring out") : tr("Audio effects cut at clip end"));
+    return true;
+}
+
+QString AppController::audioChainSlot(const drift::Clip &host) const
+{
+    const auto it = m_audioChainSlots.find(host.id);
+    if (it == m_audioChainSlots.end())
+        return QStringLiteral("A");
+    AudioChainSlots &record = it.value();
+    // Undo and redo put a stack back without telling the slots; whichever one it equals is the
+    // one being edited again.
+    if (!sameEffectStack(host.audioEffects, record.stacks[record.active])
+        && sameEffectStack(host.audioEffects, record.stacks[1 - record.active])) {
+        record.active = 1 - record.active;
+    }
+    return record.active == 0 ? QStringLiteral("A") : QStringLiteral("B");
+}
+
+void AppController::pruneAudioChainSlots()
+{
+    for (auto it = m_audioChainSlots.begin(); it != m_audioChainSlots.end();) {
+        if (findClipById(m_project, it.key(), nullptr, nullptr))
+            ++it;
+        else
+            it = m_audioChainSlots.erase(it);
+    }
+}
+
+bool AppController::swapAudioChainSlot(int trackIndex, int clipIndex)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return false;
+    if (!redirectToEffectHost(&trackIndex, &clipIndex, drift::AdjustmentKind::AudioEffects,
+                              /*create=*/false)) {
+        return false;
+    }
+    const drift::Clip &host = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const QString hostId = host.id;
+    if (!m_audioChainSlots.contains(hostId)) {
+        AudioChainSlots fresh;
+        fresh.stacks[0] = host.audioEffects;
+        fresh.stacks[1] = host.audioEffects;
+        m_audioChainSlots.insert(hostId, fresh);
+    }
+    audioChainSlot(host);
+    AudioChainSlots &record = m_audioChainSlots[hostId];
+    const AudioChainSlots saved = record;
+
+    const drift::Project before = m_project;
+    record.stacks[record.active] = host.audioEffects;
+    record.active = 1 - record.active;
+    m_project.tracks()[trackIndex].clips[clipIndex].audioEffects = record.stacks[record.active];
+    pushProjectEdit(before, tr("Swap audio chain A/B"));
+    if (m_editRefusedByLock) {
+        m_audioChainSlots[hostId] = saved;
+        return false;
+    }
+    finishEdit(tr("Audio chain %1").arg(record.active == 0 ? QStringLiteral("A") : QStringLiteral("B")));
+    return true;
+}
+
+QString AppController::saveAudioChainAsPreset(int trackIndex, int clipIndex, const QString &label)
+{
+    drift::EffectStackPreset stack = effectStackFor(trackIndex, clipIndex, -1, -1);
+    stack.effects.clear();
+    return saveEffectStack(stack, label);
+}
+
+bool AppController::applyAudioChainPreset(int trackIndex, int clipIndex, const QString &presetId)
+{
+    std::optional<drift::EffectStackPreset> preset =
+        drift::EffectStackStore::instance().presetForId(presetId);
+    if (!preset || preset->audioEffects.isEmpty())
+        return false;
+    preset->effects.clear();
+    applyEffectStack(trackIndex, clipIndex, *preset, tr("Apply audio chain"));
     return true;
 }
 
@@ -2432,6 +2637,30 @@ QList<UserEffectPreset> AppController::userEffectPresets() const
         out.append(item);
     }
     return out;
+}
+
+QList<UserEffectPreset> AppController::userAudioChainPresets() const
+{
+    QList<UserEffectPreset> out;
+    for (const UserEffectPreset &preset : userEffectPresets()) {
+        if (preset.audioEffectCount > 0)
+            out.append(preset);
+    }
+    return out;
+}
+
+double AppController::logSliderPosition(double value, double min, double max) const
+{
+    if (min <= 0.0 || max <= min)
+        return 0.0;
+    return qBound(0.0, std::log(qBound(min, value, max) / min) / std::log(max / min), 1.0);
+}
+
+double AppController::logSliderValue(double position, double min, double max) const
+{
+    if (min <= 0.0 || max <= min)
+        return min;
+    return min * std::pow(max / min, qBound(0.0, position, 1.0));
 }
 
 QString AppController::saveEffectStack(const drift::EffectStackPreset &stack, const QString &label)

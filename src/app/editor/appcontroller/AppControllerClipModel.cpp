@@ -24,6 +24,7 @@
 #include "engine/face/tracking/FaceTrack.h"
 #include "playback/stats/PerfLog.h"
 
+#include <cmath>
 #include <QGuiApplication>
 #include <QOpenGLContext>
 
@@ -776,6 +777,10 @@ QVariant effectParamRowToVariant(const EffectParamRow &row)
         map.remove(QStringLiteral("warning"));
     if (!row.hue)
         map.remove(QStringLiteral("hue"));
+    map.remove(QStringLiteral("advanced"));
+    map.remove(QStringLiteral("unit"));
+    map.remove(QStringLiteral("logScale"));
+    map.remove(QStringLiteral("tempoSync"));
     if (row.prop.isEmpty()) {
         map.remove(QStringLiteral("prop"));
         map.remove(QStringLiteral("keyframes"));
@@ -812,6 +817,9 @@ EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::Tim
 QVariant effectViewToVariant(const EffectView &view)
 {
     QVariantMap map = drift::json::toVariant(view).toMap();
+    map.remove(QStringLiteral("presets"));
+    map.remove(QStringLiteral("activePreset"));
+    map.remove(QStringLiteral("hasAdvanced"));
     map.remove(QStringLiteral("icon"));
     map.remove(QStringLiteral("thumbnailPath"));
     QVariantList params;
@@ -819,6 +827,26 @@ QVariant effectViewToVariant(const EffectView &view)
         params.append(effectParamRowToVariant(row));
     map.insert(QStringLiteral("params"), params);
     return map;
+}
+
+// A preset is the current one when every value it lists is what the effect holds, within a
+// tenth of a percent of the parameter's range.
+bool audioPresetMatches(const AudioEffectPreset &preset, const drift::Effect &effect, const AudioEffectEntry &def)
+{
+    for (auto it = preset.values.constBegin(); it != preset.values.constEnd(); ++it) {
+        const drift::EffectParamSpec *spec = nullptr;
+        for (const drift::EffectParamSpec &candidate : def.parameters) {
+            if (candidate.key == it.key())
+                spec = &candidate;
+        }
+        if (!spec)
+            return false;
+        const double current = effect.parameters.contains(it.key()) ? effect.parameters.value(it.key()).toDouble()
+                                                                     : spec->defaultValue;
+        if (std::abs(current - it.value()) > 1e-6 + 1e-3 * (spec->max - spec->min))
+            return false;
+    }
+    return !preset.values.isEmpty();
 }
 
 // Audio effects use the same per-instance shape as video effects, but read from the audio catalog.
@@ -842,9 +870,24 @@ EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift
             param.type = paramDef.typeName();
             param.value = value;
             param.paramType = paramDef.type;
+            param.step = paramDef.step;
+            if (paramDef.isEnum())
+                param.options = paramDef.options;
+            const AudioParamMeta meta = def->paramMeta.value(paramDef.key);
+            param.advanced = meta.advanced;
+            view.hasAdvanced = view.hasAdvanced || meta.advanced;
+            param.unit = meta.unit;
+            param.logScale = meta.logScale;
+            param.tempoSync = meta.tempoSync;
             param.prop = QStringLiteral("afx.%1.%2").arg(effectIndex).arg(paramDef.key);
             param.keyframes = keyframeTrackToView(effect.paramKeyframes.value(paramDef.key), timelineStart);
             view.params.append(param);
+        }
+        for (const AudioEffectPreset &preset : def->presets) {
+            view.presets.append(QVariantMap{{QStringLiteral("id"), preset.id},
+                                            {QStringLiteral("label"), preset.displayName}});
+            if (view.activePreset.isEmpty() && audioPresetMatches(preset, effect, *def))
+                view.activePreset = preset.id;
         }
     }
     view.catalogId = effect.catalogId;
@@ -859,6 +902,9 @@ EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift
 QVariant audioEffectViewToVariant(const EffectView &view)
 {
     QVariantMap map = drift::json::toVariant(view).toMap();
+    map.remove(QStringLiteral("presets"));
+    map.remove(QStringLiteral("activePreset"));
+    map.remove(QStringLiteral("hasAdvanced"));
     map.remove(QStringLiteral("compositorOnly"));
     map.remove(QStringLiteral("needsDepth"));
     map.remove(QStringLiteral("needsMask"));
@@ -872,6 +918,17 @@ QVariant audioEffectViewToVariant(const EffectView &view)
         QVariantMap param;
         for (const QString &key : kAudioParamKeys)
             param.insert(key, full.value(key));
+        // Only what the manifest set, so rows of effects without hints keep their shape.
+        if (row.paramType == drift::EffectParamType::Enum)
+            param.insert(QStringLiteral("options"), full.value(QStringLiteral("options")));
+        if (!row.unit.isEmpty())
+            param.insert(QStringLiteral("unit"), row.unit);
+        if (row.advanced)
+            param.insert(QStringLiteral("advanced"), true);
+        if (row.logScale)
+            param.insert(QStringLiteral("logScale"), true);
+        if (row.tempoSync)
+            param.insert(QStringLiteral("tempoSync"), true);
         params.append(param);
     }
     map.insert(QStringLiteral("params"), params);
@@ -2117,7 +2174,7 @@ const AppController::SelectedClipEffectsCache &AppController::selectedClipEffect
         && cache.selectionRevision == m_selectionRevision && cache.track == m_selectedTrack
         && cache.clip == m_selectedClip)
         return cache;
-    cache = {true, m_tracksRevision, m_selectionRevision, m_selectedTrack, m_selectedClip, {}, {}};
+    cache = {true, m_tracksRevision, m_selectionRevision, m_selectedTrack, m_selectedClip, {}, {}, {}};
     if (m_selectedTrack < 0 || m_selectedClip < 0)
         return cache;
 
@@ -2146,6 +2203,14 @@ const AppController::SelectedClipEffectsCache &AppController::selectedClipEffect
     const QList<drift::Effect> &audioEffects = (audioHost ? *audioHost : clip).audioEffects;
     for (int i = 0; i < audioEffects.size(); ++i)
         cache.audioEffects.append(audioEffectToView(audioEffects.at(i), i, clip.timelineStart));
+    const drift::ClipRef source = sourceClipRef(trackIndex, clipIndex);
+    if (audioHost && source.trackIndex >= 0) {
+        const drift::Clip &media = m_project.tracks().at(source.trackIndex).clips.at(source.clipIndex);
+        cache.audioChain.hasChain = true;
+        cache.audioChain.bypassed = media.audioEffectsBypassed;
+        cache.audioChain.ring = media.audioEffectsRing;
+        cache.audioChain.slot = audioChainSlot(*audioHost);
+    }
     return cache;
 }
 
@@ -2157,6 +2222,11 @@ QList<EffectView> AppController::selectedClipEffects() const
 QList<EffectView> AppController::selectedClipAudioEffects() const
 {
     return selectedClipEffectsCache().audioEffects;
+}
+
+AudioChainView AppController::selectedClipAudioChain() const
+{
+    return selectedClipEffectsCache().audioChain;
 }
 
 QList<ClipRefView> AppController::selection() const

@@ -136,11 +136,31 @@ QJsonObject compactCatalogItem(const QVariantMap &item)
             const QStringList options = p.value(QStringLiteral("options")).toStringList();
             if (!options.isEmpty())
                 row.insert(QStringLiteral("options"), QJsonArray::fromStringList(options));
+            // Audio effect hints; only present when the manifest set them.
+            const QString unit = p.value(QStringLiteral("unit")).toString();
+            if (!unit.isEmpty())
+                row.insert(QStringLiteral("unit"), unit);
+            for (const char *flag : {"advanced", "logScale", "tempoSync"}) {
+                if (p.value(QLatin1String(flag)).toBool())
+                    row.insert(QLatin1String(flag), true);
+            }
             if (!row.isEmpty())
                 compactParams.append(row);
         }
         if (!compactParams.isEmpty())
             o.insert(QStringLiteral("params"), compactParams);
+    }
+    const QVariantList presets = item.value(QStringLiteral("presets")).toList();
+    if (!presets.isEmpty()) {
+        QJsonArray rows;
+        for (const QVariant &preset : presets) {
+            const QVariantMap p = preset.toMap();
+            rows.append(QJsonObject{{QStringLiteral("id"), p.value(QStringLiteral("id")).toString()},
+                                    {QStringLiteral("label"), p.value(QStringLiteral("displayName")).toString()},
+                                    {QStringLiteral("values"),
+                                     QJsonObject::fromVariantMap(p.value(QStringLiteral("values")).toMap())}});
+        }
+        o.insert(QStringLiteral("presets"), rows);
     }
     return o;
 }
@@ -246,8 +266,10 @@ QJsonObject catalogListing(const QVariantList &catalog, const Args &args, const 
             if (items.size() >= limit)
                 break;
             QJsonObject row = compactCatalogItem(item);
-            if (!withParams)
+            if (!withParams) {
                 row.remove(QStringLiteral("params"));
+                row.remove(QStringLiteral("presets"));
+            }
             items.append(row);
         }
         return ok({{QString::fromUtf8(key), items}, {QStringLiteral("n"), hits.size()}});
@@ -2836,6 +2858,86 @@ QJsonObject McpDispatcher::opSetAudioEffectParam(const SetAudioEffectParamArgs &
                        .arg(index));
     }
     return ok(clipFeedback(ref));
+}
+
+QJsonObject McpDispatcher::opApplyAudioEffectPreset(const ApplyAudioEffectPresetArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (!m_controller->applyAudioEffectPreset(ref.track, ref.clip, args.effect_index, args.preset.trimmed())) {
+        return err("not_found",
+                   QStringLiteral("no audio effect %1 with preset '%2' — presets are listed in "
+                                  "list_audio_effects({id}) and the stack index in inspect({clips:true, detail:true})")
+                       .arg(args.effect_index)
+                       .arg(args.preset));
+    }
+    return ok(clipFeedback(ref, {{QStringLiteral("preset"), args.preset.trimmed()}}));
+}
+
+QJsonObject McpDispatcher::opSyncAudioEffectTempo(const SyncAudioEffectTempoArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (!m_controller->beatsAvailable()) {
+        return err("bad_args", QStringLiteral("no beats detected yet — run detect_beats first"));
+    }
+    if (!m_controller->setAudioEffectTempoSync(ref.track, ref.clip, args.effect_index, args.key, args.division)) {
+        return err("bad_args",
+                   QStringLiteral("'%1' is not a tempoSync parameter of audio effect %2, or '%3' is not a "
+                                  "division like 1/4, 1/8, 1/8d, 1/8t")
+                       .arg(args.key)
+                       .arg(args.effect_index)
+                       .arg(args.division));
+    }
+    return ok(clipFeedback(ref));
+}
+
+QJsonObject McpDispatcher::opSetAudioChain(const SetAudioChainArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (!args.bypass && !args.ring && !args.swap_ab)
+        return err("bad_args", QStringLiteral("pass bypass, ring or swap_ab"));
+    bool done = true;
+    if (args.bypass)
+        done = m_controller->setAudioEffectsBypassed(ref.track, ref.clip, *args.bypass) && done;
+    if (args.ring)
+        done = m_controller->setAudioEffectsRing(ref.track, ref.clip, *args.ring) && done;
+    if (args.swap_ab && *args.swap_ab)
+        done = m_controller->swapAudioChainSlot(ref.track, ref.clip) && done;
+    if (!done)
+        return err("not_found", QStringLiteral("this clip has no audio effects — add_audio_effect first"));
+    return ok(clipFeedback(ref));
+}
+
+QJsonObject McpDispatcher::opSaveAudioChain(const SaveAudioChainArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    const QString label = args.label.trimmed();
+    if (label.isEmpty())
+        return err("bad_args", QStringLiteral("label required"));
+    const QString id = m_controller->saveAudioChainAsPreset(ref.track, ref.clip, label);
+    if (id.isEmpty())
+        return err("bad_args", QStringLiteral("this clip has no audio effects to save"));
+    return ok({{QStringLiteral("id"), id}, {QStringLiteral("label"), label}});
+}
+
+QJsonObject McpDispatcher::opApplyAudioChain(const ApplyAudioChainArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    const QString preset = args.preset.trimmed();
+    if (!m_controller->applyAudioChainPreset(ref.track, ref.clip, preset)) {
+        return err("not_found",
+                   QStringLiteral("no saved chain '%1' with audio effects; see list_user_effect_presets").arg(preset));
+    }
+    return ok(clipFeedback(ref, {{QStringLiteral("preset"), preset}}));
 }
 
 QJsonObject McpDispatcher::opAddTransition(const AddTransitionArgs &args)

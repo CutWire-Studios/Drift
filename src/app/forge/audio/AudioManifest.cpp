@@ -17,7 +17,7 @@ namespace {
 QString iconFor(const QString &type)
 {
     static const QHash<QString, QString> icons = {
-        {"filter", "audio-waveform"}, {"ladder", "audio-waveform"}, {"drive", "flame"}, {"reverb", "waves"},
+        {"filter", "audio-waveform"}, {"ladder", "audio-waveform"}, {"drive", "flame"}, {"reverb", "waves"}, {"space", "waves"},
         {"convolution", "church"}, {"delay", "repeat"}, {"pan", "move-horizontal"}, {"gain", "volume-2"},
         {"classic.autopan", "move-horizontal"}, {"classic.chorus", "layers"}, {"classic.echo", "repeat"},
         {"classic.flanger", "circle-dashed"}, {"classic.phaser", "circle-dot-dashed"},
@@ -77,7 +77,14 @@ QString legacyProcessorFor(const ForgeDoc &doc)
 
 QString audioMinAppVersion(const ForgeDoc &doc)
 {
-    return QString::fromLatin1(legacyProcessorFor(doc).isEmpty() ? kAudioGraphAppVersion : kAudioClassicAppVersion);
+    if (!legacyProcessorFor(doc).isEmpty())
+        return QString::fromLatin1(kAudioClassicAppVersion);
+    bool usesSpace = false;
+    const Rack rack = rackOf(doc);
+    walkRack(rack.chain, [&](const RackItem &item, int) {
+        usesSpace = usesSpace || item.type == QLatin1String("space") || usesNewDelayKnobs(rack, item);
+    });
+    return QString::fromLatin1(usesSpace ? kAudioSpaceAppVersion : kAudioGraphAppVersion);
 }
 
 QJsonObject audioManifest(const ForgeDoc &doc)
@@ -103,8 +110,15 @@ QJsonObject audioManifest(const ForgeDoc &doc)
     const PedalSpec *classic = legacy.isEmpty() ? nullptr : audiofx::pedalSpec(("classic." + legacy).toStdString());
     json["prerollMs"] = classic ? classic->prerollMs : 0;
     QJsonArray parameters;
-    for (const ParamDef &p : doc.params)
-        parameters.append(paramManifestEntry(doc, p));
+    for (const ParamDef &p : doc.params) {
+        QJsonObject entry = paramManifestEntry(doc, p);
+        // Inspector hints the Forge has no editor for, kept from the package the board came from.
+        for (const char *hint : {"advanced", "unit", "scale", "tempoSync"}) {
+            if (const auto it = p.extra.constFind(QLatin1String(hint)); it != p.extra.constEnd())
+                entry[QLatin1String(hint)] = *it;
+        }
+        parameters.append(entry);
+    }
     json["parameters"] = parameters;
     if (legacy.isEmpty()) {
         json["graph"] = rackGraphJson(doc);

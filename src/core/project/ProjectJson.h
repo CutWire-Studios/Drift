@@ -342,6 +342,8 @@ struct glz::meta<drift::Clip>
         "animOut", &T::animOut,
         "assetId", &T::assetId,
         "audioEffects", &T::audioEffects,
+        "audioEffectsBypassed", DRIFT_JSON_SKIP_IF(T, audioEffectsBypassed, !self.audioEffectsBypassed),
+        "audioEffectsRing", DRIFT_JSON_SKIP_IF(T, audioEffectsRing, self.audioEffectsRing),
         "audioFadeInUs", DRIFT_JSON_SKIP_IF(T, audioFadeInUs, self.audioFadeInUs <= 0),
         "audioFadeOutUs", DRIFT_JSON_SKIP_IF(T, audioFadeOutUs, self.audioFadeOutUs <= 0),
         "audioStreamIndex", &T::audioStreamIndex,

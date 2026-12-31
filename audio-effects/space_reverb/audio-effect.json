@@ -9,36 +9,144 @@
   "prerollMs": 4000,
   "parameters": [
     {
+      "identifier": "decay",
+      "displayName": "Decay",
+      "type": "float",
+      "minValue": 0.2,
+      "maxValue": 10,
+      "defaultValue": 1.4,
+      "unit": "s",
+      "scale": "log"
+    },
+    {
+      "identifier": "distance",
+      "displayName": "Distance",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.35
+    },
+    {
+      "identifier": "tone",
+      "displayName": "Tone",
+      "type": "float",
+      "minValue": -1,
+      "maxValue": 1,
+      "defaultValue": -0.15
+    },
+    {
+      "identifier": "mix",
+      "displayName": "Mix",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.22
+    },
+    {
       "identifier": "size",
       "displayName": "Room Size",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 0.5
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.45,
+      "advanced": true
     },
     {
-      "identifier": "damping",
-      "displayName": "Damping",
+      "identifier": "predelay",
+      "displayName": "Pre-delay",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 0.5
+      "minValue": 0,
+      "maxValue": 200,
+      "defaultValue": 20,
+      "unit": "ms",
+      "advanced": true
+    },
+    {
+      "identifier": "lowcut",
+      "displayName": "Low Cut",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 1000,
+      "defaultValue": 150,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
     },
     {
       "identifier": "width",
       "displayName": "Stereo Width",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 1.0
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 1,
+      "advanced": true
     },
     {
-      "identifier": "mix",
-      "displayName": "Wet/Dry Mix",
+      "identifier": "duck",
+      "displayName": "Duck Under Voice",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 0.3
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0,
+      "advanced": true
+    },
+    {
+      "identifier": "movement",
+      "displayName": "Movement",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.15,
+      "advanced": true
+    },
+    {
+      "identifier": "freeze",
+      "displayName": "Freeze",
+      "type": "bool",
+      "defaultValue": false,
+      "advanced": true
+    }
+  ],
+  "presets": [
+    {
+      "id": "tight-room",
+      "displayName": "Tight Room",
+      "values": {"decay": 0.4, "distance": 0.2, "tone": -0.1, "mix": 0.2, "size": 0.15, "predelay": 5, "lowcut": 150, "width": 0.8, "duck": 0, "movement": 0.05, "freeze": 0}
+    },
+    {
+      "id": "warm-studio",
+      "displayName": "Warm Studio",
+      "values": {"decay": 0.8, "distance": 0.3, "tone": -0.45, "mix": 0.2, "size": 0.35, "predelay": 12, "lowcut": 180, "width": 0.9, "duck": 0, "movement": 0.1, "freeze": 0}
+    },
+    {
+      "id": "vocal-plate",
+      "displayName": "Vocal Plate",
+      "values": {"decay": 1.8, "distance": 0.6, "tone": 0.3, "mix": 0.2, "size": 0.3, "predelay": 30, "lowcut": 250, "width": 1, "duck": 0, "movement": 0.25, "freeze": 0}
+    },
+    {
+      "id": "tiled-bathroom",
+      "displayName": "Tiled Bathroom",
+      "values": {"decay": 1.1, "distance": 0.3, "tone": 0.65, "mix": 0.3, "size": 0.1, "predelay": 3, "lowcut": 200, "width": 0.7, "duck": 0, "movement": 0.05, "freeze": 0}
+    },
+    {
+      "id": "concert-hall",
+      "displayName": "Concert Hall",
+      "values": {"decay": 2.4, "distance": 0.55, "tone": -0.2, "mix": 0.28, "size": 0.75, "predelay": 35, "lowcut": 120, "width": 1, "duck": 0, "movement": 0.15, "freeze": 0}
+    },
+    {
+      "id": "cathedral",
+      "displayName": "Cathedral",
+      "values": {"decay": 6, "distance": 0.75, "tone": -0.35, "mix": 0.35, "size": 1, "predelay": 60, "lowcut": 120, "width": 1, "duck": 0, "movement": 0.15, "freeze": 0}
+    },
+    {
+      "id": "dream-wash",
+      "displayName": "Dream Wash",
+      "values": {"decay": 8, "distance": 1, "tone": 0.1, "mix": 0.5, "size": 0.85, "predelay": 40, "lowcut": 250, "width": 1, "duck": 0.2, "movement": 0.8, "freeze": 0}
+    },
+    {
+      "id": "clear-voice",
+      "displayName": "Clear Voice",
+      "values": {"decay": 1.2, "distance": 0.4, "tone": -0.1, "mix": 0.22, "size": 0.4, "predelay": 45, "lowcut": 250, "width": 1, "duck": 0.7, "movement": 0.1, "freeze": 0}
     }
   ],
   "graph": {
@@ -46,12 +154,19 @@
     "chain": [
       {
         "id": "reverb",
-        "type": "reverb",
+        "type": "space",
         "knobs": {
+          "decay": {"param": "decay"},
+          "distance": {"param": "distance"},
+          "tone": {"param": "tone"},
+          "mix": {"param": "mix"},
           "size": {"param": "size"},
-          "damping": {"param": "damping"},
+          "predelay": {"param": "predelay"},
+          "lowcut": {"param": "lowcut"},
           "width": {"param": "width"},
-          "mix": {"param": "mix"}
+          "duck": {"param": "duck"},
+          "movement": {"param": "movement"},
+          "freeze": {"param": "freeze"}
         }
       }
     ]

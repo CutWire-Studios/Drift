@@ -948,6 +948,7 @@ void AppController::settleUndoRefresh()
 void AppController::finishEdit(const QString &message)
 {
     syncOverlapTransitions(m_project);
+    pruneAudioChainSlots();
 
     // Catches edit paths that bypass pushProjectEdit (preview drags, MCP batches with undo
     // suspended). Idempotent, and pushProjectEdit has normally already done the work.

@@ -1900,6 +1900,7 @@ void ProjectFileController::newProject(bool silent)
     m_app->m_bin->setCurrentFolderId(QString());
     m_app->m_playback.setProject(&m_app->m_project);
     m_app->m_undoStack.clear();
+    m_app->m_audioChainSlots.clear();
     m_app->clearSelection();
     m_app->setPlayheadUs(0);
     setCurrentProjectPath(QString());

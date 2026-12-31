@@ -294,6 +294,12 @@ arbitrary start (0 for stateless processors, the tail length for echoes and reve
   [0..1, …]). A pedal's "mod" maps a knob to routes; depth is a fraction of the knob's range, -1..1.
 - "bypass": true or {"param": …} switches a pedal off. prerollMs may be 0: Drift measures tails itself.
 - The convolution pedal needs an impulse-response file in the package; build those in Drift Forge.
+
+Optional inspector hints (they never reach the DSP): a parameter may add "advanced": true (folded behind
+"More"), "unit": "ms", "scale": "log" (needs minValue > 0) and "tempoSync": true (a millisecond time that gets
+1/4, 1/8, dotted and triplet buttons, halved to fit maxValue). A choice is "type": "enum" with "options": [...]
+(stored as the index). Top level "presets": [{"id": "wide", "displayName": "Wide", "values": {"space": 0.8}}]
+adds preset chips. Unknown keys are ignored with a warning.
 )";
 
 QJsonArray processorTable()

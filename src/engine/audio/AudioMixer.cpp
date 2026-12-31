@@ -8,6 +8,7 @@
 #include "core/project/Transition.h"
 
 #include <QtMath>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -61,12 +62,14 @@ void panGainsForTrack(const drift::Track &track, float *leftOut, float *rightOut
     *rightOut = static_cast<float>(qMin(1.0, 1.0 + pan));
 }
 
+// `lookupUs`, when set, is where to look for the transition instead of `timelineUs`.
 double transitionGainForClip(const drift::Track &track, const drift::Clip &clip, drift::TimeUs timelineUs,
-                             const drift::AudioTransitionEdge &edge)
+                             const drift::AudioTransitionEdge &edge, drift::TimeUs lookupUs = -1)
 {
     drift::TimeUs windowStart = 0;
     drift::TimeUs windowEnd = 0;
-    const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, windowStart, windowEnd);
+    const drift::Transition *transition =
+        drift::activeTransitionAt(track, lookupUs >= 0 ? lookupUs : timelineUs, windowStart, windowEnd);
     if (!transition)
         return 1.0;
 
@@ -309,38 +312,140 @@ namespace {
 
 constexpr int kMaxCompositeDepth = 4;
 
-void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
-                         const drift::Track &track, drift::TimeUs timelineStartUs,
-                         int sampleCount, int sampleRate, float *mixBuffer,
-                         QMutex &stateMutex,
-                         QHash<QString, std::shared_ptr<ClipAudioState>> &clipAudio,
-                         const QList<const drift::Clip *> &laneClips, size_t laneKey,
-                         quint64 streamSalt, int depth,
-                         quint64 snapshotSerial, float *outPeakL = nullptr,
-                         float *outPeakR = nullptr)
+// The adjustments among `candidates` live at `timelineUs`, into `live`. Returns a key for that
+// set, which is all that can change an effect chain within one snapshot.
+size_t liveAdjustments(const QList<const drift::Clip *> &candidates, drift::TimeUs timelineUs,
+                       QList<const drift::Clip *> &live)
 {
-    if (clip.path.isEmpty() && clip.sequenceId.isEmpty())
-        return;
-    if (!clip.sequenceId.isEmpty()
-        && (depth >= kMaxCompositeDepth || !project.hasSequence(clip.sequenceId)))
-        return;
+    live.clear();
+    size_t key = 0;
+    for (const drift::Clip *adjustment : candidates) {
+        if (!adjustment->activeAt(timelineUs))
+            continue;
+        live.append(adjustment);
+        key = qHashMulti(key, adjustment->id);
+    }
+    return key;
+}
 
-    const drift::TimeUs bufferEndUs = timelineStartUs + static_cast<drift::TimeUs>(
-                                                            (static_cast<int64_t>(sampleCount) * drift::kUsPerSecond)
-                                                            / sampleRate);
+// The subset of a track's live lane adjustments that applies to `hostClipId`: an adjustment pinned
+// to a clip (linkedClipId) is that clip's alone, so across a crossfade the outgoing clip's audio
+// chain stays off the incoming one. The clip's own chain is one of these linked adjustments, so
+// bypassing the clip drops them and keeps the lane's shared ones.
+size_t adjustmentsForClip(const QList<const drift::Clip *> &trackLive, const drift::Clip &host,
+                          QList<const drift::Clip *> &live)
+{
+    live.clear();
+    size_t key = 0;
+    for (const drift::Clip *adjustment : trackLive) {
+        if (!adjustment->linkedClipId.isEmpty()
+            && (adjustment->linkedClipId != host.id || host.audioEffectsBypassed))
+            continue;
+        live.append(adjustment);
+        key = qHashMulti(key, adjustment->id);
+    }
+    return key;
+}
+
+// How long a clip's effects may ring on after its audible end, as a multiple of the memory they
+// declare. Declared memory is what a seek has to replay, not how long a sound takes to die: a long
+// reverb is still well above silence there.
+constexpr int kRingMemoryFactor = 2;
+constexpr drift::TimeUs kMaxRingUs = 10 * drift::kUsPerSecond;
+constexpr float kRingSilence = 1e-4f; // -80 dBFS
+
+int64_t usToFrames(drift::TimeUs us, int sampleRate)
+{
+    return us * sampleRate / drift::kUsPerSecond;
+}
+
+// The clip's gain where its audio stops, which its tail then keeps. A transition is over at the
+// end of its window, so it is looked up just before that.
+double gainAtAudibleEnd(const drift::Track &track, const drift::Clip &clip, drift::TimeUs audibleEndUs,
+                        const drift::AudioTransitionEdge &edge)
+{
+    return volumeForClip(clip, audibleEndUs)
+           * transitionGainForClip(track, clip, audibleEndUs, edge, audibleEndUs - 1)
+           * clip.fadeMultiplier(audibleEndUs, edge.ownsIn, edge.ownsOut);
+}
+
+// The de-click ramp at the clip's out edge, on the audio before its effects.
+void applyOutRamp(QVector<float> &audio, const drift::Clip &clip, drift::TimeUs startUs, int frames, int sampleRate)
+{
+    const drift::TimeUs rampStartUs = clip.timelineEnd() - clip.audioFadeOutUs;
+    if (startUs + framesToUs(frames, sampleRate) <= rampStartUs)
+        return;
+    for (int i = static_cast<int>(std::clamp<int64_t>(usToFrames(rampStartUs - startUs, sampleRate), 0, frames)); i < frames; ++i) {
+        const float gain = static_cast<float>(clip.audioEdgeMultiplier(startUs + framesToUs(i, sampleRate), true, false));
+        audio[i * 2] *= gain;
+        audio[i * 2 + 1] *= gain;
+    }
+}
+
+// Shapes a stretch of tail the rack has just rendered: ends it once it has been silent for longer
+// than any gap between two echoes, or fades it out into the end of the ring window. Counts frames
+// from the audible end, so where the blocks fall makes no difference.
+void shapeTail(ClipAudioState &state, float *audio, int frames, int64_t ringFrames, int64_t quietLimit, int sampleRate)
+{
+    const int64_t fadeFrames = qMax<int64_t>(1, qMin<int64_t>(ringFrames / 4, sampleRate));
+    for (int i = 0; i < frames; ++i, ++state.tailFrames) {
+        float &left = audio[i * 2];
+        float &right = audio[i * 2 + 1];
+        const int64_t remaining = ringFrames - state.tailFrames;
+        if (remaining <= 0)
+            state.tailDone = true;
+        if (state.tailDone) {
+            left = 0.0f;
+            right = 0.0f;
+            continue;
+        }
+        const bool quiet = qMax(std::fabs(left), std::fabs(right)) < kRingSilence;
+        state.tailQuietFrames = quiet ? state.tailQuietFrames + 1 : 0;
+        if (state.tailQuietFrames >= quietLimit)
+            state.tailDone = true;
+        if (remaining < fadeFrames) {
+            const float x = float(remaining) / float(fadeFrames);
+            const float gain = x * x * (3.0f - 2.0f * x);
+            left *= gain;
+            right *= gain;
+        }
+    }
+}
+
+// One clip of a block, and what mixing any stretch of it needs.
+struct ClipMix
+{
+    const drift::Project &project;
+    const drift::Track &track;
+    const drift::Clip &clip;
+    int sampleRate;
+    QMutex &stateMutex;
+    QHash<QString, std::shared_ptr<ClipAudioState>> &clipAudio;
+    const QList<const drift::Clip *> &trackLanes;
+    quint64 streamSalt;
+    int depth;
+    quint64 snapshotSerial;
 
     // A transition across a butt cut can play this clip into the media past its edges.
     drift::AudioTransitionEdge edge;
-    if (!track.transitions.isEmpty())
-        edge = drift::audioTransitionEdgeFor(track, clip, drift::sourceDurationForClip(project, clip));
-    const drift::TimeUs audibleStartUs = clip.timelineStart - edge.extendBeforeUs;
-    const drift::TimeUs audibleEndUs = clip.timelineEnd() + edge.extendAfterUs;
+    drift::TimeUs audibleStartUs = 0;
+    drift::TimeUs audibleEndUs = 0;
+    std::shared_ptr<ClipAudioState> state;
 
-    if (bufferEndUs <= audibleStartUs || timelineStartUs >= audibleEndUs)
-        return;
-
-    const drift::TimeUs blockDurUs = static_cast<drift::TimeUs>(
-        (static_cast<int64_t>(sampleCount) * drift::kUsPerSecond) / sampleRate);
+    // False for a clip without anything to play.
+    bool begin()
+    {
+        if (clip.path.isEmpty() && clip.sequenceId.isEmpty())
+            return false;
+        if (!clip.sequenceId.isEmpty()
+            && (depth >= kMaxCompositeDepth || !project.hasSequence(clip.sequenceId)))
+            return false;
+        if (!track.transitions.isEmpty())
+            edge = drift::audioTransitionEdgeFor(track, clip, drift::sourceDurationForClip(project, clip));
+        audibleStartUs = clip.timelineStart - edge.extendBeforeUs;
+        audibleEndUs = clip.timelineEnd() + edge.extendAfterUs;
+        return true;
+    }
 
     // Hold a strong reference rather than pointing into the hash. mix() runs on the audio thread
     // while resetClipAudioState() clears this hash from the GUI thread on every seek, play and
@@ -348,26 +453,87 @@ void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
     // hash dangles the moment clear() drops the last owner — the state's buffers are then freed
     // while this thread is still processing into them.
     //
-    // Looked up unconditionally, above the effects branch: a retimed clip needs its stretcher
-    // whether or not it also has an effect chain.
-    std::shared_ptr<ClipAudioState> statePtr;
-    {
-        QMutexLocker locker(&stateMutex);
-        statePtr = clipAudio.value(clip.id);
-        if (!statePtr) {
-            statePtr = std::make_shared<ClipAudioState>();
-            clipAudio.insert(clip.id, statePtr);
-        }
-    }
-    // Safe even if the hash is cleared right now: this copy keeps the state alive until the block
+    // Safe even if the hash is cleared right after: this copy keeps the state alive until the block
     // finishes, and the next block simply builds a fresh one.
-    ClipAudioState &state = *statePtr;
+    ClipAudioState &ensureState()
+    {
+        if (!state) {
+            QMutexLocker locker(&stateMutex);
+            state = clipAudio.value(clip.id);
+            if (!state) {
+                state = std::make_shared<ClipAudioState>();
+                clipAudio.insert(clip.id, state);
+            }
+        }
+        return *state;
+    }
+};
+
+// Adds the clip to `mixBuffer`, its tail included.
+void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sampleCount, float *mixBuffer,
+                         const QList<const drift::Clip *> &blockLaneClips, size_t blockLaneKey,
+                         float *outPeakL = nullptr, float *outPeakR = nullptr)
+{
+    const drift::Project &project = mix.project;
+    const drift::Track &track = mix.track;
+    const drift::Clip &clip = mix.clip;
+    const int sampleRate = mix.sampleRate;
+    const QList<const drift::Clip *> &trackLanes = mix.trackLanes;
+    const quint64 streamSalt = mix.streamSalt;
+    const int depth = mix.depth;
+    const quint64 snapshotSerial = mix.snapshotSerial;
+    const drift::AudioTransitionEdge &edge = mix.edge;
+    const drift::TimeUs audibleStartUs = mix.audibleStartUs;
+    const drift::TimeUs audibleEndUs = mix.audibleEndUs;
+
+    const drift::TimeUs bufferEndUs = timelineStartUs + static_cast<drift::TimeUs>(
+                                                            (static_cast<int64_t>(sampleCount) * drift::kUsPerSecond)
+                                                            / sampleRate);
+
+    if (bufferEndUs <= audibleStartUs)
+        return;
+
+    // Past its end a clip has no audio of its own left, only what its effects still ring with.
+    const bool pastEnd = timelineStartUs >= audibleEndUs;
+    const bool ownEffects = !clip.audioEffects.isEmpty() && !clip.audioEffectsBypassed;
+    const bool mayRing = clip.audioEffectsRing && (ownEffects || !trackLanes.isEmpty());
+    if (pastEnd && (!mayRing || timelineStartUs - audibleEndUs >= kMaxRingUs))
+        return;
+    // Zero after a fade-out or a crossfade, whose silence the tail must not undo.
+    const float tailGain = mayRing && bufferEndUs > audibleEndUs
+                               ? static_cast<float>(gainAtAudibleEnd(track, clip, audibleEndUs, edge))
+                               : 0.0f;
+    if (pastEnd && tailGain <= 0.0f)
+        return;
+
+    // The tail keeps the chain the clip ended on: a lane adjustment usually ends with its clip, and
+    // dropping its effects there would cut their tail.
+    QList<const drift::Clip *> endLaneClips;
+    size_t laneKey = blockLaneKey;
+    if (pastEnd && !trackLanes.isEmpty()) {
+        QList<const drift::Clip *> liveAtEnd;
+        liveAdjustments(trackLanes, audibleEndUs - 1, liveAtEnd);
+        laneKey = adjustmentsForClip(liveAtEnd, clip, endLaneClips);
+    }
+    const QList<const drift::Clip *> &laneClips = pastEnd ? endLaneClips : blockLaneClips;
+    const bool hasEffects = ownEffects || !laneClips.isEmpty();
+    if (pastEnd && !hasEffects)
+        return;
+
+    const drift::TimeUs blockDurUs = static_cast<drift::TimeUs>(
+        (static_cast<int64_t>(sampleCount) * drift::kUsPerSecond) / sampleRate);
+
+    // Fetched above the effects branch: a retimed clip needs its stretcher whether or not it also has
+    // an effect chain.
+    ClipAudioState &state = mix.ensureState();
 
     const quint64 streamId = ClipReaderPool::streamIdForClip(clip.id) ^ streamSalt;
 
     // A composite's source is its nested timeline's mix, read at the clip's source time.
     AudioMixer::SourceReader source;
-    if (!clip.sequenceId.isEmpty()) {
+    const auto prepareSource = [&] {
+        if (clip.sequenceId.isEmpty())
+            return;
         if (!state.nestedMixer) {
             state.nestedView = std::make_shared<drift::Project>();
             state.nestedMixer = std::make_shared<AudioMixer>();
@@ -387,58 +553,119 @@ void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
             nested->mix(sourceStartUs, frames, sampleRate, dst);
             return frames;
         };
-    }
+    };
+    if (!pastEnd)
+        prepareSource();
 
     QVector<float> &chunk = state.chunk;
+    bool rings = false;
     // The clip's own stack plus whatever the nested audio lanes on its track contribute right
     // now. A lane can begin and end part-way through a clip, so this list changes shape mid-clip
     // — which is exactly the case the rebuild check below exists to cover.
-    if (!clip.audioEffects.isEmpty() || !laneClips.isEmpty()) {
+    if (hasEffects) {
         drift::AudioEffectRack &rack = state.rack;
         if (snapshotSerial == 0 || state.effectSpecsSerial != snapshotSerial
             || state.effectSpecsKey != laneKey) {
             // Specs are built per owner: keyframe times count from the start of the clip that
             // carries the effect, which for a lane's effects is the adjustment, not this clip.
-            state.effectSpecs = audioEffectSpecsFor(clip.audioEffects, clip.timelineStart);
+            state.effectSpecs = ownEffects ? audioEffectSpecsFor(clip.audioEffects, clip.timelineStart)
+                                           : QVector<drift::AudioEffectSpec>();
             for (const drift::Clip *adjustment : laneClips)
                 state.effectSpecs += audioEffectSpecsFor(adjustment->audioEffects, adjustment->timelineStart);
             state.effectSpecsSerial = snapshotSerial;
             state.effectSpecsKey = laneKey;
         }
 
+        int memoryMs = 0;
+        if (mayRing) {
+            for (const drift::AudioEffectSpec &spec : std::as_const(state.effectSpecs)) {
+                if (spec.graph)
+                    memoryMs = qMax(memoryMs, spec.prerollMs);
+            }
+        }
+        rings = memoryMs > 0;
+        const int64_t ringFrames =
+            usToFrames(qMin(kMaxRingUs, drift::TimeUs{memoryMs} * 1000 * kRingMemoryFactor), sampleRate);
+        const int64_t tailOffset = pastEnd ? usToFrames(timelineStartUs - audibleEndUs, sampleRate) : 0;
+        if (pastEnd && tailOffset >= ringFrames)
+            return;
+        // With a tail to follow, the de-click ramp goes before the effects: after them it would
+        // silence the tail at the edge and let it jump back up.
+        const bool rampBefore = rings && clip.audioFadeOutUs > 0 && !edge.ownsOut;
+
         const drift::TimeUs lastEndUs = rack.lastTimelineEndUs();
         const bool continuous = lastEndUs >= 0
                                 && qAbs(timelineStartUs - lastEndUs) <= kTimelineGapToleranceUs;
+        if (pastEnd && continuous && state.tailDone && state.tailEndUs == audibleEndUs) {
+            rack.setLastTimelineEndUs(timelineStartUs + blockDurUs);
+            return;
+        }
 
         // A rebuild means the stages themselves are new and hold no history, so it is as much a
         // discontinuity as a seek. Without this, a lane starting mid-clip opens its tail cold.
         bool rebuilt = false;
         const bool active =
             rack.configure(state.effectSpecs, sampleRate, &rebuilt);
-        if (active && (!continuous || rebuilt)) {
+        if (pastEnd && !active)
+            return;
+        const bool prime = active && (!continuous || rebuilt);
+        if (!pastEnd || prime || state.tailEndUs != audibleEndUs) {
+            state.tailEndUs = bufferEndUs > audibleEndUs ? audibleEndUs : -1;
+            state.tailFrames = tailOffset;
+            state.tailQuietFrames = 0;
+            state.tailDone = false;
+        }
+        if (prime) {
             // Warm the stages on the audio immediately before this block. That is what makes an
             // echo tail already present after a seek instead of fading in from silence, and what
             // lines up a latent stage instead of leaving it permanently late.
             const int primeFrames = rack.primeFrames();
+            // Inside a tail the last audio the clip had, and then the silence since.
             const drift::TimeUs primeStartUs =
                 timelineStartUs
-                - static_cast<drift::TimeUs>((static_cast<int64_t>(primeFrames) * drift::kUsPerSecond)
+                - static_cast<drift::TimeUs>(((primeFrames + tailOffset) * drift::kUsPerSecond)
                                              / sampleRate);
             rack.reset(primeStartUs);
             if (primeFrames > 0) {
+                if (pastEnd)
+                    prepareSource();
                 // The preroll window ends exactly where this block starts, so the retimer sees one
                 // continuous stream across the two reads and does not restart between them.
                 AudioMixer::readClipAudio(state.preroll, clip, streamId, primeStartUs, primeFrames,
                                           sampleRate, &state.retimer, source, audibleStartUs,
                                           audibleEndUs);
+                if (rampBefore)
+                    applyOutRamp(state.preroll, clip, primeStartUs, primeFrames, sampleRate);
                 rack.warmUp(state.preroll.constData(), primeFrames, primeStartUs);
+            }
+            static constexpr float kSilence[1024 * 2] = {};
+            for (int64_t done = 0; done < tailOffset;) {
+                const int count = static_cast<int>(qMin<int64_t>(1024, tailOffset - done));
+                rack.warmUp(kSilence, count, primeStartUs + framesToUs(primeFrames + static_cast<int>(done), sampleRate));
+                done += count;
             }
         }
 
-        AudioMixer::readClipAudio(chunk, clip, streamId, timelineStartUs, sampleCount, sampleRate,
-                                  &state.retimer, source, audibleStartUs, audibleEndUs);
+        if (pastEnd) {
+            chunk.resize(sampleCount * 2);
+            std::fill(chunk.begin(), chunk.end(), 0.0f);
+        } else {
+            AudioMixer::readClipAudio(chunk, clip, streamId, timelineStartUs, sampleCount, sampleRate,
+                                      &state.retimer, source, audibleStartUs, audibleEndUs);
+            if (rampBefore)
+                applyOutRamp(chunk, clip, timelineStartUs, sampleCount, sampleRate);
+        }
         if (active)
             rack.process(chunk.data(), sampleCount, timelineStartUs);
+        if (rings && bufferEndUs > audibleEndUs) {
+            // Rounded as silencePastEnd() rounds it.
+            const int64_t firstFrame =
+                pastEnd ? 0 : ((audibleEndUs - timelineStartUs) * sampleRate + drift::kUsPerSecond - 1) / drift::kUsPerSecond;
+            const int first = static_cast<int>(qMin<int64_t>(firstFrame, sampleCount));
+            // Never under a second: an effect may declare a little less memory than its longest echo.
+            const int64_t quietLimit = usToFrames(qMax(1000, memoryMs) * drift::TimeUs{1000}, sampleRate);
+            shapeTail(state, chunk.data() + first * 2, sampleCount - first, ringFrames, quietLimit, sampleRate);
+        }
         rack.setLastTimelineEndUs(timelineStartUs + blockDurUs);
     } else {
         AudioMixer::readClipAudio(chunk, clip, streamId, timelineStartUs, sampleCount, sampleRate,
@@ -463,10 +690,12 @@ void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
     const auto gainAt = [&](int frame) {
         const drift::TimeUs t =
             timelineStartUs + static_cast<drift::TimeUs>((static_cast<int64_t>(frame) * drift::kUsPerSecond) / sampleRate);
+        if (rings && t >= audibleEndUs)
+            return tailGain;
         // An edge a butt-cut transition covers is shaped by the transition alone.
         return static_cast<float>(volumeForClip(clip, t) * transitionGainForClip(track, clip, t, edge)
                                   * clip.fadeMultiplier(t, edge.ownsIn, edge.ownsOut)
-                                  * clip.audioEdgeMultiplier(t, edge.ownsIn, edge.ownsOut));
+                                  * clip.audioEdgeMultiplier(t, edge.ownsIn, edge.ownsOut || rings));
     };
     const float scaleL = panL * trackVol * trackPanL;
     const float scaleR = panR * trackVol * trackPanR;
@@ -612,39 +841,6 @@ AudioMixer::AudioAdjustments collectAudioAdjustments(const drift::Project &proje
     return result;
 }
 
-// The adjustments among `candidates` live at `timelineUs`, into `live`. Returns a key for that
-// set, which is all that can change an effect chain within one snapshot.
-size_t liveAdjustments(const QList<const drift::Clip *> &candidates, drift::TimeUs timelineUs,
-                       QList<const drift::Clip *> &live)
-{
-    live.clear();
-    size_t key = 0;
-    for (const drift::Clip *adjustment : candidates) {
-        if (!adjustment->activeAt(timelineUs))
-            continue;
-        live.append(adjustment);
-        key = qHashMulti(key, adjustment->id);
-    }
-    return key;
-}
-
-// The subset of a track's live lane adjustments that applies to `hostClipId`: an adjustment pinned
-// to a clip (linkedClipId) is that clip's alone, so across a crossfade the outgoing clip's audio
-// chain stays off the incoming one.
-size_t adjustmentsForClip(const QList<const drift::Clip *> &trackLive, const QString &hostClipId,
-                          QList<const drift::Clip *> &live)
-{
-    live.clear();
-    size_t key = 0;
-    for (const drift::Clip *adjustment : trackLive) {
-        if (!adjustment->linkedClipId.isEmpty() && adjustment->linkedClipId != hostClipId)
-            continue;
-        live.append(adjustment);
-        key = qHashMulti(key, adjustment->id);
-    }
-    return key;
-}
-
 } // namespace
 
 void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleRate,
@@ -681,6 +877,16 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
     QList<const drift::Clip *> live;
     QList<const drift::Clip *> trackLive;
 
+    const auto accumulate = [&](const drift::Track &track, const drift::Clip &clip,
+                                const QList<const drift::Clip *> &lanes, float *peakL, float *peakR) {
+        const size_t laneKey = adjustmentsForClip(trackLive, clip, live);
+        ClipMix clipMix{.project = *project, .track = track, .clip = clip, .sampleRate = sampleRate,
+                        .stateMutex = m_clipAudioMutex, .clipAudio = m_clipAudio, .trackLanes = lanes,
+                        .streamSalt = m_streamSalt, .depth = m_depth, .snapshotSerial = serial, .edge = {}, .state = {}};
+        if (clipMix.begin())
+            accumulateClipAudio(clipMix, timelineStartUs, sampleCount, interleavedStereoOut, live, laneKey, peakL, peakR);
+    };
+
     QHash<int, QPair<float, float>> newTrackLevels;
     for (int ti = 0; ti < tracks.size(); ++ti) {
         const drift::Track &track = tracks.at(ti);
@@ -692,29 +898,21 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
         if (track.isAdjustment())
             continue;
 
-        liveAdjustments(adjustments.lanes.value(ti), timelineStartUs, trackLive);
+        const QList<const drift::Clip *> lanes = adjustments.lanes.value(ti);
+        liveAdjustments(lanes, timelineStartUs, trackLive);
 
         float peakL = 0.0f;
         float peakR = 0.0f;
         if (track.type == drift::TrackType::Audio) {
             for (const drift::Clip &clip : track.clips) {
-                if (!clip.enabled)
-                    continue;
-                const size_t laneKey = adjustmentsForClip(trackLive, clip.id, live);
-                accumulateClipAudio(*project, clip, track, timelineStartUs, sampleCount, sampleRate,
-                                    interleavedStereoOut, m_clipAudioMutex, m_clipAudio,
-                                    live, laneKey, m_streamSalt, m_depth, serial, &peakL, &peakR);
+                if (clip.enabled)
+                    accumulate(track, clip, lanes, &peakL, &peakR);
             }
         } else if (track.type == drift::TrackType::Video) {
             for (const drift::Clip &clip : track.clips) {
                 if (clip.enabled && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Composite)
-                    && !clip.suppressEmbeddedAudio) {
-                    const size_t laneKey = adjustmentsForClip(trackLive, clip.id, live);
-                    accumulateClipAudio(*project, clip, track, timelineStartUs, sampleCount,
-                                        sampleRate, interleavedStereoOut, m_clipAudioMutex,
-                                        m_clipAudio, live, laneKey, m_streamSalt, m_depth, serial,
-                                        &peakL, &peakR);
-                }
+                    && !clip.suppressEmbeddedAudio)
+                    accumulate(track, clip, lanes, &peakL, &peakR);
             }
         }
         newTrackLevels.insert(ti, {peakL, peakR});
@@ -793,6 +991,24 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
         m_masterMeterPeak.first = qMax(m_masterMeterPeak.first, mPeakL);
         m_masterMeterPeak.second = qMax(m_masterMeterPeak.second, mPeakR);
     }
+}
+
+drift::TimeUs AudioMixer::tailEndUs(const drift::Project &project, drift::TimeUs endUs, int sampleRate)
+{
+    AudioMixer mixer;
+    mixer.setMasterClipEnabled(false);
+    mixer.setProject(&project);
+    constexpr int kFrames = 4096;
+    QVector<float> block(kFrames * 2);
+    int64_t last = 0;
+    for (int64_t done = 0; framesToUs(static_cast<int>(done), sampleRate) < kMaxRingUs; done += kFrames) {
+        mixer.mix(endUs + framesToUs(static_cast<int>(done), sampleRate), kFrames, sampleRate, block.data());
+        for (int i = 0; i < kFrames; ++i) {
+            if (qMax(std::fabs(block[i * 2]), std::fabs(block[i * 2 + 1])) >= kRingSilence)
+                last = done + i + 1;
+        }
+    }
+    return endUs + framesToUs(static_cast<int>(last), sampleRate);
 }
 
 QList<float> AudioMixer::takeMeterPeaks(const QList<int> &trackIndexes) const

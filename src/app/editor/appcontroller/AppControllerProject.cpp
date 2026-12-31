@@ -351,6 +351,7 @@ void AppController::applyParsedProject(ParsedProject parsed)
     m_faces->ingestSwapSourcesInProject();
     m_playback.setProject(&m_project);
     m_undoStack.clear();
+    m_audioChainSlots.clear();
     // With history kept per session (or off), a history saved earlier is not brought back: it
     // would only be dropped on the next save, after costing the memory this setting avoids. A
     // recovery file's history is the crashed session's own, so "session" restores it.

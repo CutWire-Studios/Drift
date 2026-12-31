@@ -23,6 +23,7 @@ Item {
                                          && clipData.adjustmentKind === "audioEffects")
     readonly property list<effectView> selectedAudioEffects: EditorState.selectedClipAudioEffects
     readonly property var audioFxCatalog: hasAudio ? EditorState.audioEffectCatalog() : []
+    readonly property audioChainView chain: EditorState.selectedClipAudioChain
 
     height: contentCol.height
     implicitHeight: contentCol.height
@@ -121,6 +122,51 @@ Item {
             }
         }
 
+        Column {
+            width: parent.width
+            spacing: Theme.spacingSm
+            visible: root.hasAudio && root.selectedAudioEffects.length > 0
+
+            Flow {
+                width: parent.width
+                spacing: Theme.spacingMd
+
+                ThemedChip {
+                    text: qsTr("Bypass all")
+                    selected: root.chain.bypassed
+                    tooltip: qsTr("Hear the clip without any of these effects. Settings are kept.")
+                    onClicked: EditorState.setAudioEffectsBypassed(
+                                   EditorState.selectedTrack, EditorState.selectedClip, !root.chain.bypassed)
+                }
+                ThemedChip {
+                    text: qsTr("A/B: %1").arg(root.chain.slot)
+                    selected: root.chain.slot === "B"
+                    tooltip: qsTr("Swap this chain with a second one to compare. The second chain is not saved with the project.")
+                    onClicked: EditorState.swapAudioChainSlot(EditorState.selectedTrack, EditorState.selectedClip)
+                }
+                ThemedChip {
+                    text: qsTr("Save chain")
+                    tooltip: qsTr("Save these audio effects to My chains in the Audio FX browser")
+                    onClicked: chainNameDialog.openWith(qsTr("Save audio chain"), "")
+                }
+            }
+
+            ThemedSwitch {
+                text: qsTr("Let it ring")
+                checked: root.chain.ring
+                tooltip: qsTr("Reverb and echo continue after the clip ends")
+                onToggled: EditorState.setAudioEffectsRing(
+                               EditorState.selectedTrack, EditorState.selectedClip, checked)
+            }
+        }
+
+        NameDialog {
+            id: chainNameDialog
+            placeholder: qsTr("My chain")
+            onSubmitted: name => EditorState.saveAudioChainAsPreset(
+                             EditorState.selectedTrack, EditorState.selectedClip, name)
+        }
+
         // Integer models: previewSet* rebuilds selectedClipAudioEffects as a new
         // list on every tick. A list model would regenerate delegates and
         // destroy the pressed slider; a count only changes when effects are added/removed.
@@ -137,12 +183,201 @@ Item {
                 readonly property effectView effectData: root.selectedAudioEffects[index]
                 readonly property list<effectParamRow> effectParams: effectData.params
                 readonly property bool effectEnabled: effectData.enabled
+                property bool moreExpanded: false
                 width: root.width
                 spacing: 6
+                opacity: root.chain.bypassed ? 0.5 : 1
 
                 AudioEffectHeader {
                     card: audioEffectCard
                     inspector: root
+                }
+
+                Flow {
+                    visible: audioEffectCard.effectData.presets.length > 0
+                    width: parent.width
+                    spacing: Theme.spacingSm
+                    opacity: audioEffectCard.effectEnabled ? 1 : 0.45
+
+                    Repeater {
+                        model: audioEffectCard.effectData.presets
+                        delegate: ThemedChip {
+                            required property var modelData
+                            text: modelData.label
+                            selected: modelData.id === audioEffectCard.effectData.activePreset
+                            onClicked: EditorState.applyAudioEffectPreset(
+                                           EditorState.selectedTrack, EditorState.selectedClip,
+                                           audioEffectCard.index, modelData.id)
+                        }
+                    }
+                }
+
+                // One delegate for both groups: the plain parameters, then the advanced ones behind
+                // "More". Each Repeater shows only its half.
+                Component {
+                    id: paramRowComponent
+
+                    Column {
+                        id: audioParamRow
+                        property int index: 0
+                        readonly property effectParamRow paramData: audioEffectCard.effectParams[index]
+                        readonly property bool isEnum: paramData.type === "enum"
+                        width: root.width
+                        spacing: 4
+
+                        readonly property list<keyframePointView> keyframeList: paramData.keyframes.points
+                        readonly property bool animated: keyframeList.length > 0
+
+                        // Switches key the playhead like the video inspector's: animated, a
+                        // toggle writes a key; static, it sets the value.
+                        Row {
+                            visible: !!audioParamRow.paramData.isBoolean
+                            width: parent.width
+                            spacing: 8
+                            ChannelKeyButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                keyframeList: audioParamRow.keyframeList
+                                label: audioParamRow.paramData.label
+                                keyProps: [audioParamRow.paramData.prop]
+                                onAddRequested: EditorState.setClipKeyframe(
+                                                    EditorState.selectedTrack, EditorState.selectedClip,
+                                                    audioParamRow.paramData.prop, EditorState.playheadSeconds,
+                                                    audioParamRow.paramData.value ? 1 : 0)
+                                onRemoveRequested: EditorState.removeClipKeyframe(
+                                                       EditorState.selectedTrack, EditorState.selectedClip,
+                                                       audioParamRow.paramData.prop, EditorState.playheadSeconds)
+                            }
+                            Text {
+                                width: parent.width - 48 - 30
+                                elide: Text.ElideRight
+                                text: audioParamRow.paramData.label
+                                color: Theme.c.audioEffectsInspector.foregroundMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            ThemedSwitch {
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: audioParamRow.animated
+                                         ? EditorState.propertyValueAt(
+                                               EditorState.selectedTrack, EditorState.selectedClip,
+                                               audioParamRow.paramData.prop,
+                                               EditorState.inspectorPlayheadSeconds,
+                                               audioParamRow.paramData.value ? 1 : 0) > 0.5
+                                         : !!audioParamRow.paramData.value
+                                onToggled: audioParamRow.animated
+                                           ? EditorState.setClipKeyframe(
+                                                 EditorState.selectedTrack, EditorState.selectedClip,
+                                                 audioParamRow.paramData.prop, EditorState.playheadSeconds,
+                                                 checked ? 1 : 0)
+                                           : EditorState.setAudioEffectParam(
+                                                 EditorState.selectedTrack, EditorState.selectedClip,
+                                                 audioEffectCard.index, audioParamRow.paramData.key,
+                                                 checked ? 1 : 0)
+                            }
+                        }
+
+                        // A choice is stored as the option's index and never keyed.
+                        Column {
+                            visible: audioParamRow.isEnum
+                            width: parent.width
+                            spacing: 4
+                            Text {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: audioParamRow.paramData.label
+                                color: Theme.c.audioEffectsInspector.foregroundMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                            }
+                            ThemedComboBox {
+                                width: parent.width
+                                model: audioParamRow.paramData.options
+                                currentIndex: Math.round(Number(audioParamRow.paramData.value) || 0)
+                                onActivated: index => EditorState.setAudioEffectParam(
+                                                 EditorState.selectedTrack, EditorState.selectedClip,
+                                                 audioEffectCard.index, audioParamRow.paramData.key, index)
+                            }
+                        }
+
+                        PropertyKeyframeRow {
+                            visible: !audioParamRow.paramData.isBoolean && !audioParamRow.isEnum
+                            width: parent.width
+                            // `def` is the param's static value, which the row falls back to
+                            // whenever the track holds no keys.
+                            propDef: ({
+                                key: audioParamRow.paramData.prop || "",
+                                label: audioParamRow.paramData.label,
+                                def: audioParamRow.paramData.value,
+                                decimals: Math.abs(audioParamRow.paramData.max
+                                                   - audioParamRow.paramData.min) >= 10 ? 1 : 2
+                            })
+                            keyframeList: audioParamRow.keyframeList
+                            useSlider: true
+                            editableWhilePlaying: true
+                            sliderFrom: audioParamRow.paramData.min
+                            sliderTo: audioParamRow.paramData.max
+                            sliderStep: audioParamRow.paramData.step
+                            logScale: audioParamRow.paramData.logScale
+                            unit: audioParamRow.paramData.unit
+                        }
+
+                        Flow {
+                            visible: audioParamRow.paramData.tempoSync
+                            width: parent.width
+                            spacing: Theme.spacingSm
+
+                            ThemedChip {
+                                text: qsTr("1/4")
+                                enabled: EditorState.beatsAvailable
+                                onClicked: EditorState.setAudioEffectTempoSync(
+                                               EditorState.selectedTrack, EditorState.selectedClip,
+                                               audioEffectCard.index, audioParamRow.paramData.key, "1/4")
+                            }
+                            ThemedChip {
+                                text: qsTr("1/8")
+                                enabled: EditorState.beatsAvailable
+                                onClicked: EditorState.setAudioEffectTempoSync(
+                                               EditorState.selectedTrack, EditorState.selectedClip,
+                                               audioEffectCard.index, audioParamRow.paramData.key, "1/8")
+                            }
+                            ThemedChip {
+                                text: qsTr("1/8 dotted")
+                                enabled: EditorState.beatsAvailable
+                                onClicked: EditorState.setAudioEffectTempoSync(
+                                               EditorState.selectedTrack, EditorState.selectedClip,
+                                               audioEffectCard.index, audioParamRow.paramData.key, "1/8d")
+                            }
+                            ThemedChip {
+                                text: qsTr("1/8 triplet")
+                                enabled: EditorState.beatsAvailable
+                                onClicked: EditorState.setAudioEffectTempoSync(
+                                               EditorState.selectedTrack, EditorState.selectedClip,
+                                               audioEffectCard.index, audioParamRow.paramData.key, "1/8t")
+                            }
+                        }
+
+                        Row {
+                            visible: audioParamRow.paramData.tempoSync && !EditorState.beatsAvailable
+                            width: parent.width
+                            spacing: Theme.spacingMd
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - detectBeatsButton.width - parent.spacing
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Detect beats first to sync to the tempo.")
+                                color: Theme.c.audioEffectsInspector.foregroundMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeXs
+                            }
+                            ThemedButton {
+                                id: detectBeatsButton
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Detect beats")
+                                onClicked: EditorState.analyzeBeats(0, EditorState.durationSeconds)
+                            }
+                        }
+                    }
                 }
 
                 Column {
@@ -152,83 +387,29 @@ Item {
 
                     Repeater {
                         model: audioEffectCard.effectParams.length
-                        delegate: Column {
-                            id: audioParamRow
+                        delegate: Loader {
                             required property int index
-                            readonly property effectParamRow paramData: audioEffectCard.effectParams[index]
-                            width: root.width
-                            spacing: 4
+                            visible: !audioEffectCard.effectParams[index].advanced
+                            sourceComponent: paramRowComponent
+                            onLoaded: item.index = index
+                        }
+                    }
 
-                            readonly property list<keyframePointView> keyframeList: paramData.keyframes.points
-                            readonly property bool animated: keyframeList.length > 0
+                    CollapsibleSectionHeader {
+                        visible: audioEffectCard.effectData.hasAdvanced
+                        title: qsTr("More")
+                        expanded: audioEffectCard.moreExpanded
+                        showSeparator: false
+                        onExpandToggled: audioEffectCard.moreExpanded = !audioEffectCard.moreExpanded
+                    }
 
-                            // Switches key the playhead like the video inspector's: animated, a
-                            // toggle writes a key; static, it sets the value.
-                            Row {
-                                visible: !!audioParamRow.paramData.isBoolean
-                                width: parent.width
-                                spacing: 8
-                                ChannelKeyButton {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    keyframeList: audioParamRow.keyframeList
-                                    label: audioParamRow.paramData.label
-                                    keyProps: [audioParamRow.paramData.prop]
-                                    onAddRequested: EditorState.setClipKeyframe(
-                                                        EditorState.selectedTrack, EditorState.selectedClip,
-                                                        audioParamRow.paramData.prop, EditorState.playheadSeconds,
-                                                        audioParamRow.paramData.value ? 1 : 0)
-                                    onRemoveRequested: EditorState.removeClipKeyframe(
-                                                           EditorState.selectedTrack, EditorState.selectedClip,
-                                                           audioParamRow.paramData.prop, EditorState.playheadSeconds)
-                                }
-                                Text {
-                                    width: parent.width - 48 - 30
-                                    elide: Text.ElideRight
-                                    text: audioParamRow.paramData.label
-                                    color: Theme.c.audioEffectsInspector.foregroundMuted
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                                ThemedSwitch {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    checked: audioParamRow.animated
-                                             ? EditorState.propertyValueAt(
-                                                   EditorState.selectedTrack, EditorState.selectedClip,
-                                                   audioParamRow.paramData.prop,
-                                                   EditorState.inspectorPlayheadSeconds,
-                                                   audioParamRow.paramData.value ? 1 : 0) > 0.5
-                                             : !!audioParamRow.paramData.value
-                                    onToggled: audioParamRow.animated
-                                               ? EditorState.setClipKeyframe(
-                                                     EditorState.selectedTrack, EditorState.selectedClip,
-                                                     audioParamRow.paramData.prop, EditorState.playheadSeconds,
-                                                     checked ? 1 : 0)
-                                               : EditorState.setAudioEffectParam(
-                                                     EditorState.selectedTrack, EditorState.selectedClip,
-                                                     audioEffectCard.index, audioParamRow.paramData.key,
-                                                     checked ? 1 : 0)
-                                }
-                            }
-
-                            PropertyKeyframeRow {
-                                visible: !audioParamRow.paramData.isBoolean
-                                width: parent.width
-                                // `def` is the param's static value, which the row falls back to
-                                // whenever the track holds no keys.
-                                propDef: ({
-                                    key: audioParamRow.paramData.prop || "",
-                                    label: audioParamRow.paramData.label,
-                                    def: audioParamRow.paramData.value,
-                                    decimals: Math.abs(audioParamRow.paramData.max
-                                                       - audioParamRow.paramData.min) >= 10 ? 1 : 2
-                                })
-                                keyframeList: audioParamRow.keyframeList
-                                useSlider: true
-                                editableWhilePlaying: true
-                                sliderFrom: audioParamRow.paramData.min
-                                sliderTo: audioParamRow.paramData.max
-                            }
+                    Repeater {
+                        model: audioEffectCard.moreExpanded ? audioEffectCard.effectParams.length : 0
+                        delegate: Loader {
+                            required property int index
+                            visible: audioEffectCard.effectParams[index].advanced
+                            sourceComponent: paramRowComponent
+                            onLoaded: item.index = index
                         }
                     }
                 }

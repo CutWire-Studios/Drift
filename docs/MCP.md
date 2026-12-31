@@ -1227,6 +1227,17 @@ Saved effect stacks (`list_user_effect_presets`, `apply_effect_preset`) are mana
 `export_effect_preset({preset, path})` and `import_effect_preset({path})` (returns `{id, label}`). Unknown
 ids fail `not_found`.
 
+Audio effect chains: `list_audio_effects({id})` rows carry `presets:[{id,label,values}]` when the manifest has
+them, and a param carries `unit`, `advanced`, `logScale` or `tempoSync` only when the manifest set it (a
+choice is `type:"enum"` with `options`). `apply_audio_effect_preset({clip, effect_index, preset})` sets all its
+values as one undo step (keyframes are kept, the static value is replaced).
+`sync_audio_effect_tempo({clip, effect_index, key, division})` sets a `tempoSync` param to `1/4`, `1/8`, `1/8d` or
+`1/8t` of a beat at the detected BPM, halved to fit the maximum; it fails `bad_args` until `detect_beats` has run.
+`set_audio_chain({clip, bypass?, ring?, swap_ab?})` bypasses the whole chain (undoable), lets reverb and echo
+tails ring past the clip's end (undoable), or swaps with the other A/B slot (undoable, session only, not saved).
+`save_audio_chain({clip, label})` saves only the audio effects as a user preset and `apply_audio_chain({clip,
+preset})` appends only the audio effects of a saved preset.
+
 Bundled and add-on effects are read-only to these ops (`not_user_effect`). None of them are undoable:
 they change files on disk, not the project.
 

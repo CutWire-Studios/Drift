@@ -3,6 +3,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QtCore/qobjectdefs.h>
 
 // Views of the effect, transition-free effect template, audio effect and face prop catalogs, and of
@@ -22,6 +23,10 @@ struct EffectCatalogParam
     Q_PROPERTY(bool isBoolean MEMBER isBoolean FINAL)
     Q_PROPERTY(QString type MEMBER type FINAL)
     Q_PROPERTY(QStringList options MEMBER options FINAL)
+    Q_PROPERTY(bool advanced MEMBER advanced FINAL)
+    Q_PROPERTY(QString unit MEMBER unit FINAL)
+    Q_PROPERTY(bool logScale MEMBER logScale FINAL)
+    Q_PROPERTY(bool tempoSync MEMBER tempoSync FINAL)
 public:
     QString key;
     QString label;
@@ -30,6 +35,11 @@ public:
     double defaultValue = 0.0;
     bool isBoolean = false;
     QString type;
+    // Audio effect hints from the manifest; unset for every other catalog.
+    bool advanced = false;
+    QString unit;
+    bool logScale = false;
+    bool tempoSync = false;
     // Enum params: the labels the value indexes, so an agent reading the catalog can tell what
     // 0..max mean. Empty for every other type.
     QStringList options;
@@ -77,6 +87,7 @@ struct AudioEffectItem
     Q_PROPERTY(QString thumbnailPath MEMBER thumbnailPath FINAL)
     Q_PROPERTY(bool user MEMBER user FINAL)
     Q_PROPERTY(QList<EffectCatalogParam> params MEMBER params FINAL)
+    Q_PROPERTY(QVariantList presets MEMBER presets FINAL)
 public:
     QString id;
     QString label;
@@ -87,6 +98,8 @@ public:
     QString thumbnailPath;
     bool user = false;
     QList<EffectCatalogParam> params;
+    // The manifest's presets as [{id, displayName, values:{key: number}}].
+    QVariantList presets;
     bool operator==(const AudioEffectItem &) const = default;
 };
 

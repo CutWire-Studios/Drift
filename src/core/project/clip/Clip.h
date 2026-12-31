@@ -332,6 +332,10 @@ struct Clip
     KeyframeTrack<double> volume;
     QList<Effect> effects;
     QList<Effect> audioEffects; // libavfilter chains applied to this clip's audio in the mixer
+    // Whether reverb and echo tails ring on past the clip's end. Off, they stop dead with it.
+    bool audioEffectsRing = true;
+    // Plays the clip without its own audioEffects; those of a lane adjustment still apply.
+    bool audioEffectsBypassed = false;
     // A placeholder for a clip of a type (or adjustment kind) this build does not know: the clip's JSON
     // as its file has it, written back on save. `type` is then only one its track accepts; the clip is
     // disabled, and locked through generatedBy. Empty for every other clip.

@@ -25,6 +25,9 @@ Column {
     property real sliderTo: 1
     // Snaps the slider to multiples of this (whole-number effect params); 0 is continuous.
     property real sliderStep: 0
+    // A logarithmic slider over sliderFrom..sliderTo (sliderFrom > 0): the thumb position is
+    // mapped by EditorState.logSliderPosition/logSliderValue, the stored value stays linear.
+    property bool logScale: false
     property var sliderGradient: []
     // A rotation: the value is unbounded, the slider covers the angle within the current turn
     // (sliderFrom..sliderTo should be -180..180) and a turns field beside it counts whole turns.
@@ -743,9 +746,9 @@ Column {
                     anchors.bottomMargin: anchors.topMargin
                 }
                 anchors.verticalCenter: parent.verticalCenter
-                from: root.sliderFrom
-                to: root.sliderTo
-                stepSize: root.sliderStep
+                from: root.logScale ? 0 : root.sliderFrom
+                to: root.logScale ? 1 : root.sliderTo
+                stepSize: root.logScale ? 0 : root.sliderStep
                 SurfaceLearnArea {
                     propKey: root.propDef.key
                     label: root.propDef.label
@@ -757,7 +760,8 @@ Column {
                 // displayedValue, so a scrub on the readout moves the thumb along with it.
                 Binding on value {
                     when: !valueSlider.pressed
-                    value: root.turns ? root.withinTurn(root.displayedValue) : root.displayedValue
+                    value: root.logScale ? EditorState.logSliderPosition(root.displayedValue, root.sliderFrom, root.sliderTo)
+                                 : root.turns ? root.withinTurn(root.displayedValue) : root.displayedValue
                 }
                 Canvas {
                     id: gradientTrack
@@ -801,7 +805,8 @@ Column {
                         root.sliderTurns = root.shownTurns
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                     }
-                    const v = root.turns ? root.sliderTurns * 360 + value : value
+                    const v = root.logScale ? EditorState.logSliderValue(value, root.sliderFrom, root.sliderTo)
+                                            : root.turns ? root.sliderTurns * 360 + value : value
                     root.liveValue = v
                     root.previewSliderValue(v)
                 }
@@ -810,7 +815,8 @@ Column {
                         root.captureAspect()
                         root.sliderTurns = root.shownTurns
                         root.editing = true
-                        root.liveValue = root.turns ? root.sliderTurns * 360 + value : value
+                        root.liveValue = root.logScale ? EditorState.logSliderValue(value, root.sliderFrom, root.sliderTo)
+                                                       : root.turns ? root.sliderTurns * 360 + value : value
                         root.sliderStart = root.liveValue
                         root.offsetDrag = root.animated && (EditorState.keyboardModifiers() & Qt.AltModifier) !== 0
                         EditorState.showKeyframeGraphProperty(root.propDef.key)

@@ -6,40 +6,152 @@
   "icon": "repeat",
   "order": 400,
   "backend": "juce",
-  "processor": "echo",
-  "prerollMs": 800,
+  "processor": "graph",
+  "prerollMs": 3000,
   "parameters": [
     {
       "identifier": "delay",
-      "displayName": "Delay (ms)",
+      "displayName": "Time",
       "type": "float",
-      "minValue": 10,
-      "maxValue": 900,
-      "defaultValue": 60
+      "minValue": 20,
+      "maxValue": 2000,
+      "defaultValue": 350,
+      "unit": "ms",
+      "scale": "log",
+      "tempoSync": true
     },
     {
       "identifier": "decay",
-      "displayName": "Decay",
+      "displayName": "Repeats",
       "type": "float",
-      "minValue": 0.1,
-      "maxValue": 0.9,
-      "defaultValue": 0.4
+      "minValue": 0,
+      "maxValue": 0.95,
+      "defaultValue": 0.35
     },
     {
-      "identifier": "in_gain",
-      "displayName": "Input",
+      "identifier": "tone",
+      "displayName": "Tone",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 0.8
+      "minValue": 500,
+      "maxValue": 20000,
+      "defaultValue": 5000,
+      "unit": "Hz",
+      "scale": "log"
     },
     {
-      "identifier": "out_gain",
-      "displayName": "Wet Mix",
+      "identifier": "mix",
+      "displayName": "Mix",
       "type": "float",
-      "minValue": 0.0,
-      "maxValue": 1.0,
-      "defaultValue": 0.88
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.25
+    },
+    {
+      "identifier": "pingpong",
+      "displayName": "Ping-pong",
+      "type": "bool",
+      "defaultValue": false,
+      "advanced": true
+    },
+    {
+      "identifier": "lowcut",
+      "displayName": "Low Cut",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 1000,
+      "defaultValue": 150,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "wear",
+      "displayName": "Tape Wear",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.1,
+      "advanced": true
+    },
+    {
+      "identifier": "blur",
+      "displayName": "Blur",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0,
+      "advanced": true
+    },
+    {
+      "identifier": "duck",
+      "displayName": "Duck Under Voice",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.25,
+      "advanced": true
     }
-  ]
+  ],
+  "presets": [
+    {
+      "id": "slapback",
+      "displayName": "Slapback",
+      "values": {"delay": 110, "decay": 0.05, "tone": 5000, "mix": 0.35, "pingpong": 0, "lowcut": 150, "wear": 0.15, "blur": 0, "duck": 0}
+    },
+    {
+      "id": "vocal-throw",
+      "displayName": "Vocal Throw",
+      "values": {"delay": 500, "decay": 0.45, "tone": 3500, "mix": 0.3, "pingpong": 0, "lowcut": 250, "wear": 0.1, "blur": 0.15, "duck": 0.5}
+    },
+    {
+      "id": "dotted-eighth",
+      "displayName": "Dotted Eighth",
+      "values": {"delay": 375, "decay": 0.4, "tone": 6000, "mix": 0.3, "pingpong": 0, "lowcut": 150, "wear": 0, "blur": 0, "duck": 0.2}
+    },
+    {
+      "id": "ping-pong",
+      "displayName": "Ping-Pong",
+      "values": {"delay": 300, "decay": 0.5, "tone": 6000, "mix": 0.3, "pingpong": 1, "lowcut": 150, "wear": 0, "blur": 0, "duck": 0.2}
+    },
+    {
+      "id": "worn-tape",
+      "displayName": "Worn Tape",
+      "values": {"delay": 330, "decay": 0.55, "tone": 2500, "mix": 0.3, "pingpong": 0, "lowcut": 200, "wear": 0.7, "blur": 0.1, "duck": 0.15}
+    },
+    {
+      "id": "canyon",
+      "displayName": "Canyon",
+      "values": {"delay": 900, "decay": 0.5, "tone": 2200, "mix": 0.3, "pingpong": 1, "lowcut": 200, "wear": 0.1, "blur": 0.6, "duck": 0.2}
+    },
+    {
+      "id": "dub",
+      "displayName": "Dub",
+      "values": {"delay": 450, "decay": 0.75, "tone": 1800, "mix": 0.35, "pingpong": 0, "lowcut": 300, "wear": 0.5, "blur": 0.25, "duck": 0.15}
+    },
+    {
+      "id": "clear-voice",
+      "displayName": "Clear Voice",
+      "values": {"delay": 280, "decay": 0.25, "tone": 4000, "mix": 0.2, "pingpong": 0, "lowcut": 250, "wear": 0, "blur": 0, "duck": 0.8}
+    }
+  ],
+  "graph": {
+    "version": 1,
+    "chain": [
+      {
+        "id": "echo",
+        "type": "delay",
+        "knobs": {
+          "time": {"param": "delay"},
+          "feedback": {"param": "decay"},
+          "tone": {"param": "tone"},
+          "mix": {"param": "mix"},
+          "pingpong": {"param": "pingpong"},
+          "lowcut": {"param": "lowcut"},
+          "wear": {"param": "wear"},
+          "blur": {"param": "blur"},
+          "duck": {"param": "duck"}
+        }
+      }
+    ]
+  }
 }

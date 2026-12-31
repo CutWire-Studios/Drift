@@ -15,10 +15,13 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMap>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
+#include <map>
 #include <optional>
+#include <variant>
 
 struct AudioEffectManifestJson
 {
@@ -33,6 +36,39 @@ struct AudioEffectManifestJson
     std::optional<glz::raw_json> graph;
     std::optional<QString> icon;
     std::optional<QString> thumbnail;
+};
+
+// The audio-only manifest keys, read in a second pass so the shared parameter parser stays as it is.
+// "ui" is the Forge's spelling of a parameter's unit.
+struct AudioParamUiDoc
+{
+    QString unit;
+};
+
+struct AudioParamExtraDoc
+{
+    QString identifier;
+    QString key;
+    bool advanced = false;
+    QString unit;
+    QString scale;
+    bool tempoSync = false;
+    std::optional<AudioParamUiDoc> ui;
+};
+
+struct AudioPresetDoc
+{
+    QString id;
+    QString displayName;
+    QString name; // the Forge writes "name"
+    // A switch is written as true or false.
+    std::map<std::string, std::variant<double, bool>> values;
+};
+
+struct AudioManifestExtrasJson
+{
+    std::vector<AudioParamExtraDoc> parameters;
+    std::vector<AudioPresetDoc> presets;
 };
 
 namespace {
@@ -104,6 +140,81 @@ std::shared_ptr<const drift::audiofx::IrData> loadPackageIr(const QString &packa
     return ir;
 }
 
+QString presetIdFor(const QString &text)
+{
+    QString id;
+    for (const QChar c : text.toLower())
+        id += c.isLetterOrNumber() ? c : QLatin1Char('_');
+    return id;
+}
+
+// Presentation keys are optional and never fatal: a manifest with a malformed one loads without
+// them rather than disappearing from the browser.
+void parseAudioExtras(const QString &jsonText, AudioEffectEntry *entry)
+{
+    const auto extras = drift::json::readTolerant<AudioManifestExtrasJson>(jsonText.toUtf8());
+    if (!extras) {
+        qWarning("AudioEffectCatalog: %s: ignoring presets and parameter hints: %s", qPrintable(entry->id),
+                 qPrintable(extras.error()));
+        return;
+    }
+    QMap<QString, const drift::EffectParamSpec *> specs;
+    for (const drift::EffectParamSpec &spec : std::as_const(entry->parameters))
+        specs.insert(spec.key, &spec);
+
+    for (const AudioParamExtraDoc &doc : extras->parameters) {
+        const QString key = doc.identifier.isEmpty() ? doc.key : doc.identifier;
+        const auto spec = specs.constFind(key);
+        if (spec == specs.constEnd())
+            continue;
+        AudioParamMeta meta;
+        meta.advanced = doc.advanced;
+        meta.unit = !doc.unit.isEmpty() ? doc.unit : (doc.ui ? doc.ui->unit : QString());
+        meta.tempoSync = doc.tempoSync;
+        if (doc.scale == QLatin1String("log")) {
+            if ((*spec)->min > 0.0 && !(*spec)->isEnum() && !(*spec)->isBoolean())
+                meta.logScale = true;
+            else
+                qWarning("AudioEffectCatalog: %s: '%s' needs a positive minimum for \"scale\": \"log\"",
+                         qPrintable(entry->id), qPrintable(key));
+        } else if (!doc.scale.isEmpty() && doc.scale != QLatin1String("linear")) {
+            qWarning("AudioEffectCatalog: %s: '%s' has unknown scale '%s'", qPrintable(entry->id),
+                     qPrintable(key), qPrintable(doc.scale));
+        }
+        if (meta.advanced || !meta.unit.isEmpty() || meta.logScale || meta.tempoSync)
+            entry->paramMeta.insert(key, meta);
+    }
+
+    QSet<QString> seen;
+    for (const AudioPresetDoc &doc : extras->presets) {
+        AudioEffectPreset preset;
+        preset.displayName = !doc.displayName.isEmpty() ? doc.displayName : doc.name;
+        preset.id = !doc.id.isEmpty() ? doc.id : presetIdFor(preset.displayName);
+        if (preset.displayName.isEmpty())
+            preset.displayName = preset.id;
+        if (preset.id.isEmpty() || seen.contains(preset.id)) {
+            qWarning("AudioEffectCatalog: %s: skipping preset without a unique id", qPrintable(entry->id));
+            continue;
+        }
+        for (const auto &[name, raw] : doc.values) {
+            const double value = std::holds_alternative<bool>(raw) ? (std::get<bool>(raw) ? 1.0 : 0.0)
+                                                                   : std::get<double>(raw);
+            const QString key = QString::fromStdString(name);
+            const auto spec = specs.constFind(key);
+            if (spec == specs.constEnd()) {
+                qWarning("AudioEffectCatalog: %s: preset '%s' sets unknown parameter '%s'; ignored",
+                         qPrintable(entry->id), qPrintable(preset.id), qPrintable(key));
+                continue;
+            }
+            preset.values.insert(key, std::clamp(value, (*spec)->min, (*spec)->max));
+        }
+        if (preset.values.isEmpty())
+            continue;
+        seen.insert(preset.id);
+        entry->presets.append(preset);
+    }
+}
+
 Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
 {
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("audio-effect.json"));
@@ -154,6 +265,8 @@ Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
         !params) {
         return std::unexpected(params.error());
     }
+
+    parseAudioExtras(jsonText, &entry);
 
     std::vector<std::string> paramIds;
     std::vector<float> paramDefaults;
@@ -382,4 +495,23 @@ QList<QPair<QString, QString>> audioEffectCategories()
 QString audioEffectCategoryLabel(const QString &categoryId)
 {
     return labelForCategory(categoryId);
+}
+
+double audioTempoSyncMs(double bpm, const QString &division, double maxMs)
+{
+    static const QRegularExpression pattern(QStringLiteral("^1/(\\d+)([dt]?)$"));
+    const QRegularExpressionMatch match = pattern.match(division);
+    if (bpm <= 0.0 || !match.hasMatch())
+        return 0.0;
+    const int denominator = match.captured(1).toInt();
+    if (denominator <= 0)
+        return 0.0;
+    double ms = 60000.0 / bpm * 4.0 / denominator;
+    if (match.captured(2) == QLatin1String("d"))
+        ms *= 1.5;
+    else if (match.captured(2) == QLatin1String("t"))
+        ms *= 2.0 / 3.0;
+    while (maxMs > 0.0 && ms > maxMs)
+        ms /= 2.0;
+    return ms;
 }

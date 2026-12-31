@@ -201,6 +201,27 @@ private slots:
         QVERIFY(exportProblem(doc).isEmpty());
     }
 
+    void newDelayKnobsNeedNewerApp()
+    {
+        const OpResult added = addPedal(emptyDoc(Kind::Audio, "Echo"), "delay");
+        const QString id = added.created[0];
+        const auto knobs = [](const ForgeDoc &doc) {
+            return audioManifest(doc).value("graph").toObject().value("chain").toArray().at(0).toObject()
+                .value("knobs").toObject();
+        };
+        QVERIFY(knobs(added.doc).contains("time"));
+        QVERIFY(!knobs(added.doc).contains("wear"));
+        QCOMPARE(audioMinAppVersion(added.doc), QStringLiteral("0.8.0"));
+
+        const ForgeDoc worn = setValue(added.doc, ValuePath::knobOf(id, "wear"), 0.4);
+        QCOMPARE(knobs(worn).value("wear").toDouble(), 0.4);
+        QCOMPARE(audioMinAppVersion(worn), QStringLiteral("1.1.0"));
+
+        const OpResult lfo = addModulator(added.doc, "lfo");
+        const ForgeDoc moving = must(addRoute(lfo.doc, lfo.created[0], id, "lowcut", 0.3));
+        QCOMPARE(audioMinAppVersion(moving), QStringLiteral("1.1.0"));
+    }
+
     void recordingIrComesFromAssets()
     {
         ForgeDoc doc = emptyDoc(Kind::Audio, "Hall");

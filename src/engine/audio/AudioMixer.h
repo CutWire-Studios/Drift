@@ -34,6 +34,12 @@ struct ClipAudioState
     // Scratch for the block and its preroll, so a playing clip does not allocate per block.
     QVector<float> chunk;
     QVector<float> preroll;
+    // The tail the rack rings with past the clip's audible end: which end it counts from (-1 when
+    // not in a tail), how far it has got, how long it has been silent, and whether it is over.
+    drift::TimeUs tailEndUs = -1;
+    int64_t tailFrames = 0;
+    int64_t tailQuietFrames = 0;
+    bool tailDone = false;
 };
 
 // Mixes active audio clips into interleaved stereo float PCM.
@@ -98,6 +104,11 @@ public:
     static QVector<float> readClipGainedAudio(const drift::Project &project, const drift::Track &track,
                                               const drift::Clip &clip, quint64 streamId,
                                               drift::TimeUs winStartUs, int outFrames, int sampleRate);
+
+    // Where the effect tails still ringing at `endUs` drop below hearing (-80 dBFS); `endUs` itself
+    // when there are none. Every clip must have ended by then. Renders the tails, so not for the
+    // GUI thread.
+    static drift::TimeUs tailEndUs(const drift::Project &project, drift::TimeUs endUs, int sampleRate);
 
     void setMasterVolume(double volume) { m_masterVolume = volume; }
     double masterVolume() const { return m_masterVolume; }

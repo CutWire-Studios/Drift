@@ -124,6 +124,7 @@
 #include "core/project/clip/Clip.h"
 #include "core/animation/EasingPresetStore.h"
 #include "core/effects/EffectStackStore.h"
+#include "engine/packages/audio/AudioEffectCatalog.h"
 #include "core/interchange/premiere/MogrtReader.h"
 #include "core/interchange/KdenliveReader.h"
 #include "core/interchange/ResolveReader.h"
@@ -245,6 +246,12 @@ private slots:
     void copiedSingleEffectRoutesToTheRightList();
     void pastedAudioEffectsAreDroppedOnClipsWithNoAudio();
     void audioEffectParamsKeyframeThroughTheGenericApi();
+    void audioEffectPresetAppliesAsOneUndoStep();
+    void audioEffectTempoSyncConvertsAndClamps();
+    void audioChainBypassAndRingUndo();
+    void audioChainSwapAbIsUndoable();
+    void savedAudioChainKeepsOnlyAudioEffects();
+    void audioManifestParsesHintsAndPresets();
     void pastedUnknownEffectIsKeptAndReported();
     void clipboardHasEffectsIgnoresOrdinaryText();
     void copyTextPutsTextOnClipboard();
@@ -14088,6 +14095,256 @@ void EditorStateTest::audioEffectParamsKeyframeThroughTheGenericApi()
         QCOMPARE(param.keyframes.points.size(), 2);
     }
     QVERIFY(found);
+}
+
+namespace {
+
+double audioParamOf(const drift::Project &project, const drift::Clip &clip, int effect, const QString &key)
+{
+    return audioEffectsOf(project, clip).at(effect).parameters.value(key).toDouble();
+}
+
+bool echoHasPresets()
+{
+    const AudioEffectEntry *echo = audioEffectDefForId(QStringLiteral("space.echo"));
+    return echo && !echo->presets.isEmpty() && echo->paramMeta.value(QStringLiteral("delay")).tempoSync;
+}
+
+} // namespace
+
+// A preset lists several values; one undo puts all of them back, and a keyframed parameter keeps
+// its keys while its static value is replaced.
+void EditorStateTest::audioEffectPresetAppliesAsOneUndoStep()
+{
+    if (!echoHasPresets())
+        QSKIP("the installed space.echo has no presets");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("space.echo"));
+    const int track = mediaTrackIndex(*state.project(), 0);
+    const auto clip = [&]() -> const drift::Clip & { return mediaClip(*state.project(), 0, 0); };
+    const double delayBefore = audioParamOf(*state.project(), clip(), 0, QStringLiteral("delay"));
+    const double mixBefore = audioParamOf(*state.project(), clip(), 0, QStringLiteral("mix"));
+
+    const AudioEffectEntry *echo = audioEffectDefForId(QStringLiteral("space.echo"));
+    const AudioEffectPreset preset = echo->presets.first();
+    state.setClipKeyframe(track, 0, QStringLiteral("afx.0.decay"), 0.0, 0.2);
+    state.setClipKeyframe(track, 0, QStringLiteral("afx.0.decay"), 1.0, 0.4);
+    const int undoDepth = state.undoHistory().size();
+
+    QVERIFY(state.applyAudioEffectPreset(0, 0, 0, preset.id));
+    QCOMPARE(state.undoHistory().size(), undoDepth + 1);
+    const drift::Effect applied = audioEffectsOf(*state.project(), clip()).at(0);
+    for (auto it = preset.values.constBegin(); it != preset.values.constEnd(); ++it)
+        QCOMPARE(applied.parameters.value(it.key()).toDouble(), it.value());
+    QCOMPARE(applied.paramKeyframes.value(QStringLiteral("decay")).keyframes().size(), 2);
+    QCOMPARE(state.selectedClipAudioEffects().value(0).activePreset, preset.id);
+
+    state.undo();
+    QCOMPARE(audioParamOf(*state.project(), clip(), 0, QStringLiteral("delay")), delayBefore);
+    QCOMPARE(audioParamOf(*state.project(), clip(), 0, QStringLiteral("mix")), mixBefore);
+    QVERIFY(state.selectedClipAudioEffects().value(0).activePreset.isEmpty()
+            || state.selectedClipAudioEffects().value(0).activePreset != preset.id);
+
+    QVERIFY(!state.applyAudioEffectPreset(0, 0, 0, QStringLiteral("no-such-preset")));
+}
+
+void EditorStateTest::audioEffectTempoSyncConvertsAndClamps()
+{
+    // 120 BPM: a beat is 500 ms.
+    QCOMPARE(audioTempoSyncMs(120.0, QStringLiteral("1/4"), 2000.0), 500.0);
+    QCOMPARE(audioTempoSyncMs(120.0, QStringLiteral("1/8"), 2000.0), 250.0);
+    QCOMPARE(audioTempoSyncMs(120.0, QStringLiteral("1/8d"), 2000.0), 375.0);
+    QVERIFY(qAbs(audioTempoSyncMs(120.0, QStringLiteral("1/8t"), 2000.0) - 500.0 / 3.0) < 1e-9);
+    // 20 BPM: a beat is 3000 ms, above the 2000 ms maximum, so it is halved once.
+    QCOMPARE(audioTempoSyncMs(20.0, QStringLiteral("1/4"), 2000.0), 1500.0);
+    // 5 BPM: 12000 ms halves three times.
+    QCOMPARE(audioTempoSyncMs(5.0, QStringLiteral("1/4"), 2000.0), 1500.0);
+    QCOMPARE(audioTempoSyncMs(0.0, QStringLiteral("1/4"), 2000.0), 0.0);
+    QCOMPARE(audioTempoSyncMs(120.0, QStringLiteral("bogus"), 2000.0), 0.0);
+
+    if (!echoHasPresets())
+        QSKIP("the installed space.echo has no tempoSync parameter");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("space.echo"));
+    const auto clip = [&]() -> const drift::Clip & { return mediaClip(*state.project(), 0, 0); };
+    const double before = audioParamOf(*state.project(), clip(), 0, QStringLiteral("delay"));
+
+    // No beats yet: refused, nothing changes.
+    QVERIFY(!state.beatsAvailable());
+    QVERIFY(!state.setAudioEffectTempoSync(0, 0, 0, QStringLiteral("delay"), QStringLiteral("1/4")));
+    QCOMPARE(audioParamOf(*state.project(), clip(), 0, QStringLiteral("delay")), before);
+
+    state.m_beatMap.beats.append(drift::RhythmBeat{});
+    state.m_beatAnalysis.bpm = 20.0;
+    QVERIFY(state.beatsAvailable());
+    QVERIFY(state.setAudioEffectTempoSync(0, 0, 0, QStringLiteral("delay"), QStringLiteral("1/4")));
+    QCOMPARE(audioParamOf(*state.project(), clip(), 0, QStringLiteral("delay")), 1500.0);
+    // A parameter that is not a tempo one is refused.
+    QVERIFY(!state.setAudioEffectTempoSync(0, 0, 0, QStringLiteral("decay"), QStringLiteral("1/4")));
+}
+
+void EditorStateTest::audioChainBypassAndRingUndo()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("space.autopan"));
+    const auto clip = [&]() -> const drift::Clip & { return mediaClip(*state.project(), 0, 0); };
+    // The switches live on the media clip, which is what the mixer reads.
+    QVERIFY(!clip().audioEffectsBypassed);
+    QVERIFY(clip().audioEffectsRing);
+
+    QVERIFY(state.setAudioEffectsBypassed(0, 0, true));
+    QVERIFY(clip().audioEffectsBypassed);
+    QVERIFY(state.selectedClipAudioChain().bypassed);
+    state.undo();
+    QVERIFY(!clip().audioEffectsBypassed);
+
+    QVERIFY(state.setAudioEffectsRing(0, 0, false));
+    QVERIFY(!clip().audioEffectsRing);
+    QVERIFY(!state.selectedClipAudioChain().ring);
+    state.undo();
+    QVERIFY(clip().audioEffectsRing);
+}
+
+void EditorStateTest::audioChainSwapAbIsUndoable()
+{
+    if (!echoHasPresets())
+        QSKIP("the installed space.echo has no presets");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("space.echo"));
+    const AudioEffectEntry *echo = audioEffectDefForId(QStringLiteral("space.echo"));
+    QVERIFY(echo->presets.size() >= 2);
+    const AudioEffectPreset presetA = echo->presets.at(0);
+    const AudioEffectPreset presetB = echo->presets.at(1);
+
+    QVERIFY(state.applyAudioEffectPreset(0, 0, 0, presetA.id));
+    QCOMPARE(state.selectedClipAudioChain().slot, QStringLiteral("A"));
+
+    // B starts as a copy of A.
+    QVERIFY(state.swapAudioChainSlot(0, 0));
+    QCOMPARE(state.selectedClipAudioChain().slot, QStringLiteral("B"));
+    QCOMPARE(state.selectedClipAudioEffects().value(0).activePreset, presetA.id);
+
+    QVERIFY(state.applyAudioEffectPreset(0, 0, 0, presetB.id));
+    QCOMPARE(state.selectedClipAudioEffects().value(0).activePreset, presetB.id);
+
+    // Back to A: its own stack returns.
+    QVERIFY(state.swapAudioChainSlot(0, 0));
+    QCOMPARE(state.selectedClipAudioChain().slot, QStringLiteral("A"));
+    QCOMPARE(state.selectedClipAudioEffects().value(0).activePreset, presetA.id);
+
+    // Undoing the swap restores B's stack and the slot follows it.
+    state.undo();
+    QCOMPARE(state.selectedClipAudioEffects().value(0).activePreset, presetB.id);
+    QCOMPARE(state.selectedClipAudioChain().slot, QStringLiteral("B"));
+    state.redo();
+    QCOMPARE(state.selectedClipAudioChain().slot, QStringLiteral("A"));
+}
+
+void EditorStateTest::savedAudioChainKeepsOnlyAudioEffects()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestAudioChain"));
+    QFile::remove(drift::EffectStackStore::storePath());
+    drift::EffectStackStore::instance().reload();
+
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addEffect(0, 0, QStringLiteral("adjust.contrast"));
+    state.addAudioEffect(0, 0, QStringLiteral("space.autopan"));
+
+    const QString id = state.saveAudioChainAsPreset(0, 0, QStringLiteral("Wobble"));
+    QVERIFY(!id.isEmpty());
+    const auto preset = drift::EffectStackStore::instance().presetForId(id);
+    QVERIFY(preset);
+    QVERIFY(preset->effects.isEmpty());
+    QCOMPARE(preset->audioEffects.size(), 1);
+    QCOMPARE(state.userAudioChainPresets().size(), 1);
+
+    // A stack with video effects as well: the chain applies its audio half only.
+    const QString both = state.saveClipEffectsAsPreset(0, 0, QStringLiteral("Both"));
+    QCOMPARE(state.userAudioChainPresets().size(), 2);
+    QVERIFY(state.applyAudioChainPreset(0, 1, both));
+    const drift::Clip &target = mediaClip(*state.project(), 0, 1);
+    QCOMPARE(audioEffectsOf(*state.project(), target).size(), 1);
+    QCOMPARE(videoEffectsOf(*state.project(), target).size(), 0);
+
+    QVERIFY(state.deleteUserEffectPreset(id));
+    QVERIFY(state.deleteUserEffectPreset(both));
+    QFile::remove(drift::EffectStackStore::storePath());
+    drift::EffectStackStore::instance().reload();
+    QCoreApplication::setOrganizationName(org);
+    QCoreApplication::setApplicationName(app);
+    QStandardPaths::setTestModeEnabled(false);
+}
+
+void EditorStateTest::audioManifestParsesHintsAndPresets()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("hinted")));
+    QFile file(dir.path() + QStringLiteral("/hinted/audio-effect.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({
+      "id": "test.hinted", "displayName": "Hinted", "backend": "juce", "processor": "graph",
+      "parameters": [
+        {"identifier": "time", "displayName": "Time", "type": "float", "minValue": 20, "maxValue": 2000,
+         "defaultValue": 300, "unit": "ms", "scale": "log", "tempoSync": true},
+        {"identifier": "bad_log", "displayName": "Bad", "type": "float", "minValue": 0, "maxValue": 1,
+         "defaultValue": 0.5, "scale": "log", "advanced": true},
+        {"identifier": "mode", "displayName": "Mode", "type": "enum", "options": ["Plate", "Hall"],
+         "defaultValue": 0},
+        {"identifier": "flip", "displayName": "Flip", "type": "bool", "defaultValue": false,
+         "ui": {"unit": "x"}}
+      ],
+      "presets": [
+        {"id": "long", "displayName": "Long", "values": {"time": 5000, "mode": 1, "flip": true, "nope": 3}},
+        {"name": "Short Hall", "values": {"time": 40}},
+        {"id": "empty", "displayName": "Empty", "values": {"nope": 1}}
+      ],
+      "graph": {"version": 1, "chain": [
+        {"id": "d", "type": "delay", "knobs": {"time": {"param": "time"}}}]}
+    })");
+    file.close();
+
+    const auto entry = loadAudioEffectPackage(dir.path() + QStringLiteral("/hinted"));
+    QVERIFY2(entry.has_value(), qPrintable(entry ? QString() : entry.error()));
+    QVERIFY(entry->paramMeta.value(QStringLiteral("time")).tempoSync);
+    QVERIFY(entry->paramMeta.value(QStringLiteral("time")).logScale);
+    QCOMPARE(entry->paramMeta.value(QStringLiteral("time")).unit, QStringLiteral("ms"));
+    // A log scale needs a positive minimum, so this one is dropped; "advanced" still holds.
+    QVERIFY(!entry->paramMeta.value(QStringLiteral("bad_log")).logScale);
+    QVERIFY(entry->paramMeta.value(QStringLiteral("bad_log")).advanced);
+    QCOMPARE(entry->paramMeta.value(QStringLiteral("flip")).unit, QStringLiteral("x"));
+    QVERIFY(!entry->paramMeta.contains(QStringLiteral("mode")));
+
+    QCOMPARE(entry->presets.size(), 2);
+    QCOMPARE(entry->presets.at(0).id, QStringLiteral("long"));
+    // Clamped to the range; the switch is 1; the unknown key is gone.
+    QCOMPARE(entry->presets.at(0).values.value(QStringLiteral("time")), 2000.0);
+    QCOMPARE(entry->presets.at(0).values.value(QStringLiteral("mode")), 1.0);
+    QCOMPARE(entry->presets.at(0).values.value(QStringLiteral("flip")), 1.0);
+    QVERIFY(!entry->presets.at(0).values.contains(QStringLiteral("nope")));
+    // The Forge's "name" spelling.
+    QCOMPARE(entry->presets.at(1).displayName, QStringLiteral("Short Hall"));
+    QCOMPARE(entry->presets.at(1).id, QStringLiteral("short_hall"));
+    QCOMPARE(entry->parameters.at(2).options, (QStringList{QStringLiteral("Plate"), QStringLiteral("Hall")}));
 }
 
 // Audio effects run in the mixer and the audio inspector is hidden for clips with no audio, so

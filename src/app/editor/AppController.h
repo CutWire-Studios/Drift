@@ -559,6 +559,7 @@ class AppController : public QObject
     Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(AudioChainView selectedClipAudioChain READ selectedClipAudioChain NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(TransitionView selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionTrack READ selectedTransitionTrack NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionLeftClip READ selectedTransitionLeftClip NOTIFY selectedTransitionDataChanged FINAL)
@@ -802,6 +803,7 @@ public:
     double selectedClipRotationAtPlayhead() const;
     QList<EffectView> selectedClipEffects() const;
     QList<EffectView> selectedClipAudioEffects() const;
+    AudioChainView selectedClipAudioChain() const;
     TransitionView selectedTransitionData() const;
     int selectedTransitionTrack() const { return m_selectedTransitionTrack; }
     int selectedTransitionLeftClip() const { return m_selectedTransitionLeftClip; }
@@ -2275,6 +2277,26 @@ public:
                                          const QString &key, double value);
     Q_INVOKABLE void previewSetAudioEffectParam(int trackIndex, int clipIndex, int effectIndex,
                                                 const QString &key, double value);
+    // Sets every value the manifest preset lists as one undo step. A keyframed parameter gets its
+    // static value replaced and keeps its keys, so the animation still plays over the new base.
+    Q_INVOKABLE bool applyAudioEffectPreset(int trackIndex, int clipIndex, int effectIndex,
+                                            const QString &presetId);
+    // Sets a "tempoSync" parameter to `division` ("1/4", "1/8", "1/8d" dotted, "1/8t" triplet) of
+    // the beat at the project's detected BPM, in ms, halved until it fits the parameter's maximum.
+    // False when no beats are detected or the parameter is not a tempo one. See audioTempoSyncMs.
+    Q_INVOKABLE bool setAudioEffectTempoSync(int trackIndex, int clipIndex, int effectIndex,
+                                             const QString &key, const QString &division);
+    // Chain-level switches, kept on the clip hosting the stack. Bypass silences the whole chain
+    // without touching the effects; ring lets reverb and echo tails play on past the clip's end.
+    Q_INVOKABLE bool setAudioEffectsBypassed(int trackIndex, int clipIndex, bool bypassed);
+    Q_INVOKABLE bool setAudioEffectsRing(int trackIndex, int clipIndex, bool ring);
+    // A/B compare, session only: swaps the stack with the clip's other slot (a copy of the
+    // stack on first use). One undo step; the slots are dropped with the project or the clip.
+    Q_INVOKABLE bool swapAudioChainSlot(int trackIndex, int clipIndex);
+    // Saves only the audio effects as a "My chains" preset; apply* takes only the audio half of
+    // a preset, so a saved video+audio stack can be dropped from the Audio FX browser too.
+    Q_INVOKABLE QString saveAudioChainAsPreset(int trackIndex, int clipIndex, const QString &label);
+    Q_INVOKABLE bool applyAudioChainPreset(int trackIndex, int clipIndex, const QString &presetId);
 
     // Effect stacks travel as JSON on the system clipboard, so a copy also crosses to a second
     // running instance. -1 for both indices means the whole clip.
@@ -2292,6 +2314,12 @@ public:
     Q_INVOKABLE void pasteAttributes(const PasteAttributeOptions &options);
 
     Q_INVOKABLE QList<UserEffectPreset> userEffectPresets() const;
+    // The saved stacks that hold audio effects: the "My chains" of the Audio FX browser.
+    Q_INVOKABLE QList<UserEffectPreset> userAudioChainPresets() const;
+    // Maps between a value in [min, max] (min > 0) and a 0..1 slider position on a log scale, for
+    // the audio effect parameters declared "scale": "log".
+    Q_INVOKABLE double logSliderPosition(double value, double min, double max) const;
+    Q_INVOKABLE double logSliderValue(double position, double min, double max) const;
     Q_INVOKABLE QString saveEffectAsPreset(int trackIndex, int clipIndex, int effectIndex,
                                            const QString &label);
     Q_INVOKABLE QString saveAudioEffectAsPreset(int trackIndex, int clipIndex, int effectIndex,
@@ -3350,8 +3378,19 @@ protected:
         int clip = -1;
         QList<EffectView> effects;
         QList<EffectView> audioEffects;
+        AudioChainView audioChain;
     };
     mutable SelectedClipEffectsCache m_selectedClipEffectsCache;
+    // A/B slots by host clip id. `stacks[active]` was the project's stack when it was last swapped
+    // in. Undo and redo restore the project but not this, so audioChainSlot re-derives `active`
+    // by comparing the project's stack with both slots.
+    struct AudioChainSlots {
+        QList<drift::Effect> stacks[2];
+        int active = 0;
+    };
+    mutable QHash<QString, AudioChainSlots> m_audioChainSlots;
+    QString audioChainSlot(const drift::Clip &host) const;
+    void pruneAudioChainSlots();
     const SelectedClipEffectsCache &selectedClipEffectsCache() const;
     mutable QString m_capturedPrimaryClipId;
     QStringList m_undoSelectionIds;

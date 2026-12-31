@@ -2463,6 +2463,13 @@ struct EffectViewQml
     QML_VALUE_TYPE(effectView)
 };
 
+struct AudioChainViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioChainView)
+    QML_VALUE_TYPE(audioChainView)
+};
+
 struct EffectClipTargetQml
 {
     Q_GADGET

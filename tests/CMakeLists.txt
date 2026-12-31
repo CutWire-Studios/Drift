@@ -167,6 +167,13 @@ target_include_directories(tst_audioducking PRIVATE ../src)
 target_link_libraries(tst_audioducking PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
 drift_add_test(NAME AudioDucking COMMAND tst_audioducking)
 
+qt_add_executable(tst_audiotail tst_audiotail.cpp)
+target_include_directories(tst_audiotail PRIVATE ../src)
+target_link_libraries(tst_audiotail PRIVATE Qt6::Test Qt6::Gui driftengine driftcore)
+target_compile_definitions(tst_audiotail PRIVATE
+    DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
+drift_add_test(NAME AudioTail COMMAND tst_audiotail)
+
 qt_add_executable(tst_beatsync tst_beatsync.cpp)
 target_include_directories(tst_beatsync PRIVATE ../src)
 target_link_libraries(tst_beatsync PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
@@ -803,6 +810,13 @@ target_link_libraries(tst_audioforge PRIVATE Qt6::Test driftforge)
 target_compile_definitions(tst_audioforge PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 drift_add_test(NAME AudioForge COMMAND tst_audioforge)
+
+qt_add_executable(tst_audiospace tst_audiospace.cpp)
+target_include_directories(tst_audiospace PRIVATE ../src)
+target_link_libraries(tst_audiospace PRIVATE Qt6::Test driftaudiodsp)
+target_compile_definitions(tst_audiospace PRIVATE
+    DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
+drift_add_test(NAME AudioSpace COMMAND tst_audiospace)
 
 qt_add_executable(tst_forgegraphmapping tst_forgegraphmapping.cpp
     ../src/app/forge/ForgeGraphMapping.cpp)

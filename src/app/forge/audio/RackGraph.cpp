@@ -1,8 +1,12 @@
 #include "app/forge/audio/RackGraph.h"
 
+#include "engine/audio/dsp/graph/PedalCatalog.h"
+
 namespace drift::forge {
 
 namespace {
+
+constexpr const char *kNewDelayKnobs[] = {"lowcut", "wear", "blur", "duck"};
 
 QJsonValue graphKnob(const KnobValue &v)
 {
@@ -47,7 +51,12 @@ QJsonObject graphNode(const ForgeDoc &doc, const Rack &rack, const RackItem &ite
         return out;
     }
     out["type"] = item.type;
-    out["knobs"] = graphKnobs(item.knobs);
+    QMap<QString, KnobValue> knobs = item.knobs;
+    if (item.type == QLatin1String("delay") && !usesNewDelayKnobs(rack, item)) {
+        for (const char *knob : kNewDelayKnobs)
+            knobs.remove(QLatin1String(knob));
+    }
+    out["knobs"] = graphKnobs(knobs);
     if (item.bypass && !(item.bypass->isBool && !item.bypass->bound() && !item.bypass->truthy()))
         out["bypass"] = graphKnob(*item.bypass);
     if (!item.ir.isEmpty())
@@ -76,6 +85,23 @@ QString irPath(const ForgeDoc &doc, const QString &ir)
         if (a.id == ir)
             return QStringLiteral("ir/%1.wav").arg(a.id);
     return QStringLiteral("ir/%1.wav").arg(ir);
+}
+
+bool usesNewDelayKnobs(const Rack &rack, const RackItem &item)
+{
+    const audiofx::PedalSpec *spec = audiofx::pedalSpec(item.type.toStdString());
+    if (item.type != QLatin1String("delay") || !spec)
+        return false;
+    for (const char *knob : kNewDelayKnobs) {
+        const auto it = item.knobs.constFind(QLatin1String(knob));
+        if (it != item.knobs.constEnd()
+            && (it->bound() || float(it->asNumber()) != audiofx::findKnob(*spec, knob)->defaultValue))
+            return true;
+        for (const ModRoute &r : rack.routes)
+            if (r.to == item.id && r.knob == QLatin1String(knob))
+                return true;
+    }
+    return false;
 }
 
 QJsonObject rackGraphJson(const ForgeDoc &doc)

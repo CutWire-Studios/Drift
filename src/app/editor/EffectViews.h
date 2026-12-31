@@ -52,6 +52,10 @@ struct EffectParamRow
     Q_PROPERTY(bool hue MEMBER hue FINAL)
     Q_PROPERTY(QString prop MEMBER prop FINAL)
     Q_PROPERTY(drift::KeyframeTrackView keyframes MEMBER keyframes FINAL)
+    Q_PROPERTY(bool advanced MEMBER advanced FINAL)
+    Q_PROPERTY(QString unit MEMBER unit FINAL)
+    Q_PROPERTY(bool logScale MEMBER logScale FINAL)
+    Q_PROPERTY(bool tempoSync MEMBER tempoSync FINAL)
 public:
     QString key;
     QString label;
@@ -82,6 +86,11 @@ public:
     bool hue = false;
     QString prop;
     drift::KeyframeTrackView keyframes;
+    // Audio effect hints from the manifest (AudioParamMeta); the defaults for every other row.
+    bool advanced = false;
+    QString unit;
+    bool logScale = false;
+    bool tempoSync = false;
     // C++ only: which of the optional keys above the MCP serializer writes.
     drift::EffectParamType paramType = drift::EffectParamType::Float;
     // C++ only: the catalog default, which transition rows report to MCP as `default`.
@@ -105,6 +114,9 @@ struct EffectView
     Q_PROPERTY(bool needsMask MEMBER needsMask FINAL)
     Q_PROPERTY(bool missing MEMBER missing FINAL)
     Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(QVariantList presets MEMBER presets FINAL)
+    Q_PROPERTY(QString activePreset MEMBER activePreset FINAL)
+    Q_PROPERTY(bool hasAdvanced MEMBER hasAdvanced FINAL)
 public:
     QString catalogId;
     QString label;
@@ -116,7 +128,30 @@ public:
     bool needsMask = false;
     bool missing = false;
     bool enabled = true;
+    // Audio effects: the manifest's presets as [{id, label}], and the id of the one whose values
+    // all match the current parameters ("" when none does).
+    QVariantList presets;
+    QString activePreset;
+    // Some parameter is "advanced" and sits behind the inspector's "More" row.
+    bool hasAdvanced = false;
     bool operator==(const EffectView &) const = default;
+};
+
+// The chain-level state of the selected clip's audio effect stack. `slot` is the A/B slot being
+// edited ("A" or "B"); the other slot only exists for this session.
+struct AudioChainView
+{
+    Q_GADGET
+    Q_PROPERTY(bool hasChain MEMBER hasChain FINAL)
+    Q_PROPERTY(bool bypassed MEMBER bypassed FINAL)
+    Q_PROPERTY(bool ring MEMBER ring FINAL)
+    Q_PROPERTY(QString slot MEMBER slot FINAL)
+public:
+    bool hasChain = false;
+    bool bypassed = false;
+    bool ring = true;
+    QString slot = QStringLiteral("A");
+    bool operator==(const AudioChainView &) const = default;
 };
 
 // A clip a "clip" param can point at (AppController::effectClipCandidates), or the one it points

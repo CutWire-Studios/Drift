@@ -88,7 +88,8 @@ void resolveExportRange(const drift::Project &project, const ExportSettings &set
                         drift::TimeUs *endUsOut, QString *errorOut);
 
 // How long the file export renders is: the resolved range's length, or the project's duration when
-// the range can't be resolved.
+// the range can't be resolved. An audio-only export of the whole project can run up to a few
+// seconds longer, until its effect tails have died away.
 drift::TimeUs renderedDurationUs(const drift::Project &project, const ExportSettings &settings);
 
 // A file-size forecast for the export dialog. `approximate` is set when the number rests on a

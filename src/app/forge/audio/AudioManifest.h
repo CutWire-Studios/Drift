@@ -8,6 +8,9 @@ namespace drift::forge {
 inline constexpr const char *kAudioClassicAppVersion = "0.7.1";
 // First Drift that runs audio graphs (processor "graph") and keyframes audio parameters.
 inline constexpr const char *kAudioGraphAppVersion = "0.8.0";
+// First Drift with the "space" pedal and the "delay" pedal's low cut, wear, blur and duck.
+// An older one rejects a graph that names a pedal or knob it does not know.
+inline constexpr const char *kAudioSpaceAppVersion = "1.1.0";
 
 // The legacy processor `doc` is when it is exactly one classic pedal with every knob a slider of the
 // same name (what schema-1 documents migrate to); empty otherwise. Those keep the old format.

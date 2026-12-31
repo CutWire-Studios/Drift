@@ -299,6 +299,7 @@ private slots:
     void outputIsDeterministic();
     void prunesDefaultFeatures();
     void olderVersionIsMigrated();
+    void audioVersionTwo();
     void sameVersionIsReadStrictly();
     void newerPartsAreToleratedSkippedOrRefused();
     void unknownClipTypeBecomesAPlaceholder();
@@ -675,7 +676,8 @@ void TestSaveParts::newerPartsAreToleratedSkippedOrRefused()
         if (!files.contains(path))
             continue;
         PartSet newer = files;
-        newer.insert(path, withHeader(files.value(path), 2, 1, extra));
+        const int ours = object(files.value(path)).value(QStringLiteral("$version")).toInt();
+        newer.insert(path, withHeader(files.value(path), ours + 1, ours, extra));
         const auto loaded = readParts(newer);
         QVERIFY2(loaded.has_value(), qPrintable(path));
         QVERIFY2(loaded->report.isEmpty(), qPrintable(path + QLatin1Char(' ') + (loaded->report.lost + loaded->report.newer).join(QLatin1Char(' '))));
@@ -697,7 +699,9 @@ void TestSaveParts::newerPartsAreToleratedSkippedOrRefused()
     for (const QString &path : {QStringLiteral("project.json"), kVideo + QStringLiteral("track.json"),
                                 QStringLiteral("sequences/seq-1/sequence.json")}) {
         PartSet refused = files;
-        refused.insert(path, withHeader(files.value(path), 2));
+        QJsonObject part = object(files.value(path));
+        part.remove(QStringLiteral("$minReader"));
+        refused.insert(path, withHeader(toBytes(part), part.value(QStringLiteral("$version")).toInt() + 1));
         const auto loaded = readParts(refused);
         QVERIFY2(!loaded.has_value(), qPrintable(path));
         QVERIFY(loaded.error().contains(QLatin1String("newer version")));
@@ -1081,6 +1085,38 @@ void TestSaveParts::readsFrozenParts()
         QVERIFY2(written.value(it.key()) == *it,
                  qPrintable(QStringLiteral("%1 is written differently, but its type is still version %2").arg(it.key()).arg(type->version)));
     }
+}
+
+void TestSaveParts::audioVersionTwo()
+{
+    // Version 1 knew nothing of the tail and the bypass: they load at their defaults.
+    const QString path = kVideo + QStringLiteral("audio.json");
+    const auto old = readParts(readDir(kData + QStringLiteral("v1")));
+    QVERIFY(old.has_value());
+    QVERIFY(old->report.isEmpty());
+    int seen = 0;
+    old->project.forEachTrackList([&](const QList<Track> &tracks) {
+        for (const Track &track : tracks) {
+            for (const Clip &clip : track.clips) {
+                ++seen;
+                QVERIFY(clip.audioEffectsRing);
+                QVERIFY(!clip.audioEffectsBypassed);
+            }
+        }
+    });
+    QVERIFY(seen > 5);
+
+    // What this build writes and reads for version 2. Never change the fixture.
+    QFile file(kData + QStringLiteral("audio.v2.json"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray fixture = file.readAll();
+    const PartSet files = writeParts(richProject(), {});
+    QCOMPARE(files.value(path), fixture);
+    const auto loaded = readParts(files);
+    QVERIFY(loaded.has_value());
+    const Clip &clip = loaded->project.tracks().first().clips.first();
+    QVERIFY(!clip.audioEffectsRing);
+    QVERIFY(clip.audioEffectsBypassed);
 }
 
 void TestSaveParts::readsLegacySample()

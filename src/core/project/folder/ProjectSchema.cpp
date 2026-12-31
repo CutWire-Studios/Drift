@@ -249,6 +249,8 @@ QList<FieldDesc> clipFields()
         f("frameH", "number", "Frame height in pixels when not the media size."),
         f("effects", "effects", "Video effects, applied in order."),
         f("audioEffects", "effects", "Audio effects, applied in order."),
+        f("audioEffectsRing", "boolean", "Let reverb and echo tails ring on past the clip's end; true when absent."),
+        f("audioEffectsBypassed", "boolean", "Play the clip without its own audio effects."),
         f("hiddenInLane", "boolean", "Hide this adjustment's chip in its lane."),
         f("enabled", "boolean", "false disables the clip without removing it."),
         f("layer3d", "boolean", "Place the clip in 3D space."),

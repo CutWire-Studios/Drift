@@ -152,6 +152,23 @@ Packages that use graphs should declare `"minAppVersion": "0.8.0"`; Drift Forge 
 Drift Forge builds these graphs as a pedalboard with a live preview that runs the same DSP compiled
 to WebAssembly (`wasm/`).
 
+### Inspector hints and presets
+
+These optional keys only change how the inspector shows an audio effect; none of them reaches the DSP,
+and an older Drift ignores them.
+
+- A parameter may carry `"advanced": true` (folded behind "More"), `"unit": "ms"` (shown after the
+  value; the Forge's `ui.unit` is read too), `"scale": "log"` (a logarithmic slider; needs a
+  `minValue` above 0) and `"tempoSync": true` (a time in milliseconds: the inspector offers 1/4, 1/8,
+  dotted 1/8 and 1/8 triplet buttons, which use the BPM detected for the project and halve the time
+  until it fits `maxValue`).
+- A choice is the existing `"type": "enum"` with `"options": ["Plate", "Hall"]`; the value is the
+  option's index.
+- `"presets": [ { "id": "wide", "displayName": "Wide", "values": { "space": 0.8 } } ]` adds preset
+  chips. Applying one sets all its values as one undo step and leaves keyframes alone. A key the effect
+  does not declare is ignored with a warning in the log, and values are clamped to the parameter's
+  range. The Forge writes `"name"` instead of `"id"` and `"displayName"`; that is read too.
+
 ## Animations (`animation.json`)
 
 An animation package is a folder `animations/<id>/` with `animation.json` and its fragment shaders,

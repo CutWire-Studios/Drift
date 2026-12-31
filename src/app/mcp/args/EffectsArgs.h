@@ -121,6 +121,51 @@ struct SetAudioEffectParamArgs
     double value{};
 };
 
+struct ApplyAudioEffectPresetArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    int effect_index{};
+    QString preset;
+};
+
+struct SyncAudioEffectTempoArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    int effect_index{};
+    QString key;
+    QString division;
+};
+
+struct SetAudioChainArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<bool> bypass;
+    std::optional<bool> ring;
+    std::optional<bool> swap_ab;
+};
+
+struct SaveAudioChainArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QString label;
+};
+
+struct ApplyAudioChainArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QString preset;
+};
+
 struct AddTransitionArgs
 {
     std::optional<QString> clip;

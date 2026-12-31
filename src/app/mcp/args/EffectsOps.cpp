@@ -146,6 +146,56 @@ struct glz::json_schema<drift::mcp::SetAudioEffectParamArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::ApplyAudioEffectPresetArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema effect_index{.description = "Position in the clip's audio effect stack", .minimum = 0};
+    schema preset{.description = "Preset id from the effect's presets in list_audio_effects({id})"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SyncAudioEffectTempoArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema effect_index{.description = "Position in the clip's audio effect stack", .minimum = 0};
+    schema key{.description = "A parameter flagged tempoSync in list_audio_effects({id})"};
+    schema division{.description = "1/4, 1/8, 1/8d (dotted) or 1/8t (triplet) of a beat; 1/N also works"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetAudioChainArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema bypass{.description = "Bypass (true) or re-enable (false) the whole audio effect chain"};
+    schema ring{.description = "Let reverb and echo tails continue after the clip ends"};
+    schema swap_ab{.description = "true swaps the chain with its other A/B slot (session only, a copy on first use)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SaveAudioChainArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema label{.description = "Chain name"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ApplyAudioChainArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema preset{.description = kPresetDesc};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::AddTransitionArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -511,6 +561,44 @@ void addEffectsOps(QList<RegisteredOp> &ops)
         .when = "Tweak an audio effect",
         .description = "Set one audio effect parameter (booleans as 0/1). Fails not_found on a key the effect does "
                        "not declare or a stack index that is not there. Take keys from list_audio_effects({id}).",
+    }));
+    ops.append(makeOp<&McpDispatcher::opApplyAudioEffectPreset>({
+        .name = "apply_audio_effect_preset",
+        .toolbox = "effects",
+        .when = "Apply a named preset to an audio effect",
+        .description = "Set every value of one of the effect's manifest presets (list_audio_effects({id}).presets) "
+                       "as one undo step. A keyframed parameter keeps its keys and gets a new static value. Fails "
+                       "not_found on an unknown preset or stack index.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSyncAudioEffectTempo>({
+        .name = "sync_audio_effect_tempo",
+        .toolbox = "effects",
+        .when = "Set an audio effect time to a beat division",
+        .description = "Set a tempoSync parameter (list_audio_effects) to a division of a beat at the project's "
+                       "detected BPM, in ms, halved until it fits the parameter's maximum. Fails bad_args until "
+                       "beats are detected (see detect_beats).",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetAudioChain>({
+        .name = "set_audio_chain",
+        .toolbox = "effects",
+        .when = "Bypass, A/B or tail behaviour of a clip's audio effect chain",
+        .description = "Chain-level switches of a clip's audio effects: bypass the whole chain, ring (reverb and echo "
+                       "tails play on after the clip ends) and swap_ab (swap with the other A/B slot; the slot is not "
+                       "saved). Pass any of them. Fails not_found when the clip has no audio effects.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSaveAudioChain>({
+        .name = "save_audio_chain",
+        .toolbox = "effects",
+        .when = "Save a clip's audio effects as a reusable chain",
+        .description = "Save only the clip's audio effects as a user preset (\"My chains\"). Returns {id, label}. "
+                       "Rename or delete it with rename_effect_preset / delete_effect_preset.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opApplyAudioChain>({
+        .name = "apply_audio_chain",
+        .toolbox = "effects",
+        .when = "Apply a saved audio chain",
+        .description = "Append the audio effects of a saved preset (list_user_effect_presets, audioEffectCount > 0) "
+                       "to the clip; any video effects in the preset are left out.",
     }));
     ops.append(makeOp<&McpDispatcher::opAddTransition>({
         .name = "add_transition",

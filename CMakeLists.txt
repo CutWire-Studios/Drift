@@ -825,6 +825,8 @@ add_library(driftaudiodsp ${DRIFT_LIB_TYPE}
     src/engine/audio/dsp/processors/ModulationProcessors.cpp
     src/engine/audio/dsp/processors/SoundTouchPitchProcessor.h
     src/engine/audio/dsp/processors/SoundTouchPitchProcessor.cpp
+    src/engine/audio/dsp/SpaceReverb.h
+    src/engine/audio/dsp/SpaceReverb.cpp
     src/engine/audio/dsp/AudioEffectFactory.h
     src/engine/audio/dsp/AudioEffectFactory.cpp
     src/engine/audio/dsp/graph/PedalCatalog.h

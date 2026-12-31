@@ -1149,9 +1149,13 @@ void attachChapters(AVFormatContext *fmt, const drift::Project &project,
     drift::TimeUs rangeEndUs = 0;
     QString error;
     resolveExportRange(project, settings, &rangeStartUs, &rangeEndUs, &error);
-    const drift::TimeUs durationUs = rangeEndUs - rangeStartUs;
-    if (durationUs <= 0)
+    if (rangeEndUs <= rangeStartUs)
         return std::unexpected(error);
+    // A whole project goes on until its reverbs and echoes have died away. An explicit range does
+    // not: the farm renders the sound of a video that way, and it has to end with the picture.
+    const bool wholeProject = settings.startUs == 0 && settings.endUs == 0;
+    const drift::TimeUs durationUs =
+        (wholeProject ? AudioMixer::tailEndUs(project, rangeEndUs, sampleRate) : rangeEndUs) - rangeStartUs;
 
     const int64_t totalAudioSamples =
         qMax<int64_t>(0, std::llround(static_cast<double>(durationUs) * sampleRate / 1e6));

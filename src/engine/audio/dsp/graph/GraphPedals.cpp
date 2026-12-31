@@ -1,6 +1,7 @@
 #include "engine/audio/dsp/graph/GraphPedals.h"
 
 #include "engine/audio/dsp/AudioEffectFactory.h"
+#include "engine/audio/dsp/SpaceReverb.h"
 #include "engine/audio/dsp/processors/FilterProcessors.h"
 #include "engine/audio/dsp/graph/PedalCatalog.h"
 
@@ -15,6 +16,12 @@ using LinearDelayLine = juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpol
 float dbToGain(float db)
 {
     return juce::Decibels::decibelsToGain(db, -60.0f);
+}
+
+// Cuts a decaying feedback path off long before it turns denormal.
+float flushed(float x)
+{
+    return std::abs(x) < 1.0e-15f ? 0.0f : x;
 }
 
 int choiceIndex(float value, int count)
@@ -199,7 +206,114 @@ private:
     float m_dcOut[2] = {};
 };
 
-// juce::dsp::Reverb (Freeverb). It smooths its own gains and damping.
+// Lowers a wet signal while the dry one is playing, so an effect swells in the gaps instead of
+// sitting on top of a voice.
+class Ducker
+{
+public:
+    void setAmount(float v) { m_amount.setTargetValue(juce::jlimit(0.0f, 1.0f, v)); }
+
+    void prepare(double sampleRate)
+    {
+        m_amount.reset(sampleRate, kParamRampSeconds);
+        m_attack = static_cast<float>(1.0 - std::exp(-1.0 / (0.005 * sampleRate)));
+        m_release = static_cast<float>(1.0 - std::exp(-1.0 / (0.25 * sampleRate)));
+    }
+
+    void reset()
+    {
+        snapToTarget(m_amount);
+        m_envelope = 0.0f;
+    }
+
+    float gainFor(float dryPeak)
+    {
+        m_envelope = flushed(m_envelope + (dryPeak > m_envelope ? m_attack : m_release) * (dryPeak - m_envelope));
+        // Half the reduction is reached near -30 dBFS, well under normal speech.
+        return 1.0f - m_amount.getNextValue() * m_envelope / (m_envelope + 0.03f);
+    }
+
+private:
+    juce::SmoothedValue<float> m_amount;
+    float m_attack = 1.0f;
+    float m_release = 1.0f;
+    float m_envelope = 0.0f;
+};
+
+// The SpaceReverb room with a dry path. Up to half way Mix only raises the room; past that it
+// fades the dry signal out.
+class SpaceStage final : public AudioEffectProcessor
+{
+public:
+    void setDecay(float v) { m_params.decaySeconds = v; }
+    void setDistance(float v) { m_params.distance = v; }
+    void setTone(float v) { m_params.tone = v; }
+    void setSize(float v) { m_params.size = v; }
+    void setPreDelay(float v) { m_params.preDelayMs = v; }
+    void setLowCut(float v) { m_params.lowCutHz = v; }
+    void setWidth(float v) { m_params.width = v; }
+    void setMovement(float v) { m_params.movement = v; }
+    void setFreeze(float v) { m_params.freeze = v >= 0.5f; }
+    void setDuck(float v) { m_ducker.setAmount(v); }
+    void setMix(float v)
+    {
+        const float mix = juce::jlimit(0.0f, 1.0f, v);
+        m_dry.setTargetValue(juce::jmin(1.0f, 2.0f - 2.0f * mix));
+        // The room is as loud as its input at full level; the curve gives the low end of the knob,
+        // where most mixes sit, more travel.
+        m_wet.setTargetValue(std::pow(juce::jmin(1.0f, 2.0f * mix), 1.5f));
+    }
+
+    void prepare(const juce::dsp::ProcessSpec &spec) override
+    {
+        m_reverb.setParameters(m_params);
+        m_reverb.prepare(spec.sampleRate);
+        m_buffer.setSize(2, static_cast<int>(spec.maximumBlockSize));
+        m_dry.reset(spec.sampleRate, kParamRampSeconds);
+        m_wet.reset(spec.sampleRate, kParamRampSeconds);
+        m_ducker.prepare(spec.sampleRate);
+        reset();
+    }
+
+    void process(juce::dsp::AudioBlock<float> &block) override
+    {
+        const int frames = static_cast<int>(block.getNumSamples());
+        float *left = block.getChannelPointer(0);
+        float *right = block.getNumChannels() > 1 ? block.getChannelPointer(1) : left;
+        float *wetLeft = m_buffer.getWritePointer(0);
+        float *wetRight = m_buffer.getWritePointer(1);
+        m_reverb.setParameters(m_params);
+        m_reverb.process(left, right, wetLeft, wetRight, frames);
+        for (int i = 0; i < frames; ++i) {
+            const float dry = m_dry.getNextValue();
+            const float wet = m_wet.getNextValue() * m_ducker.gainFor(juce::jmax(std::abs(left[i]), std::abs(right[i])));
+            const float dryRight = right[i];
+            left[i] = left[i] * dry + wetLeft[i] * wet;
+            if (right != left)
+                right[i] = dryRight * dry + wetRight[i] * wet;
+        }
+    }
+
+    void reset() override
+    {
+        snapToTarget(m_dry);
+        snapToTarget(m_wet);
+        m_ducker.reset();
+        m_reverb.setParameters(m_params);
+        m_reverb.reset();
+    }
+
+private:
+    SpaceReverb m_reverb;
+    SpaceReverb::Parameters m_params;
+    juce::AudioBuffer<float> m_buffer;
+    juce::SmoothedValue<float> m_dry{1.0f};
+    juce::SmoothedValue<float> m_wet{0.3f};
+    Ducker m_ducker;
+};
+
+// juce::dsp::Reverb (Freeverb). It smooths its own gains and damping. It also doubles dryLevel, so
+// both levels are halved here to keep the dry signal at unity.
 class ReverbStage final : public AudioEffectProcessor
 {
 public:
@@ -209,17 +323,16 @@ public:
     void setMix(float v)
     {
         const float mix = juce::jlimit(0.0f, 1.0f, v);
-        m_params.wetLevel = mix;
-        m_params.dryLevel = 1.0f - mix;
+        m_params.wetLevel = 0.5f * mix;
+        m_params.dryLevel = 0.5f * (1.0f - mix);
         apply();
     }
     void setFreeze(float v) { m_params.freezeMode = v >= 0.5f ? 1.0f : 0.0f; apply(); }
 
     void prepare(const juce::dsp::ProcessSpec &spec) override
     {
-        m_reverb.prepare(spec);
-        apply();
-        m_reverb.reset();
+        m_spec = spec;
+        reset();
     }
 
     void process(juce::dsp::AudioBlock<float> &block) override
@@ -228,13 +341,20 @@ public:
         m_reverb.process(context);
     }
 
-    void reset() override { m_reverb.reset(); }
+    void reset() override
+    {
+        // Its own reset() clears the tail but leaves the gains gliding from their old values;
+        // prepare() does both, and reallocates nothing at an unchanged rate.
+        apply();
+        m_reverb.prepare(m_spec);
+    }
 
 private:
     void apply() { m_reverb.setParameters(m_params); }
 
     juce::dsp::Reverb m_reverb;
-    juce::dsp::Reverb::Parameters m_params{0.5f, 0.5f, 0.3f, 0.7f, 1.0f, 0.0f};
+    juce::dsp::ProcessSpec m_spec{48000.0, 512, 2};
+    juce::dsp::Reverb::Parameters m_params{0.5f, 0.5f, 0.15f, 0.35f, 1.0f, 0.0f};
 };
 
 // Convolution with an impulse response from the package, then optional pre-delay and low/high
@@ -350,26 +470,91 @@ private:
     float m_nyquistLimit = 20000.0f;
 };
 
+// Four allpasses in series: each turns an echo into a short burst and leaves the level alone, so
+// one inside a feedback loop cannot make it run away. The burst length is what the amount sets,
+// which makes zero an exact bypass rather than a fixed extra delay.
+class Diffuser
+{
+public:
+    static constexpr float kMaxSpreadMs = 4.7f + 7.9f + 12.1f + 17.3f;
+
+    void prepare(const juce::dsp::ProcessSpec &spec)
+    {
+        m_msToSamples = static_cast<float>(spec.sampleRate / 1000.0);
+        for (auto &line : m_lines) {
+            line.setMaximumDelayInSamples(static_cast<int>(18.0f * m_msToSamples) + 4);
+            line.prepare(spec);
+        }
+    }
+
+    void reset()
+    {
+        for (auto &line : m_lines)
+            line.reset();
+    }
+
+    // `gliding` while the amount moves. Settled lengths are whole samples: interpolating between
+    // two would take treble off on every pass.
+    void setAmount(float amount, bool gliding)
+    {
+        static constexpr float times[] = {4.7f, 7.9f, 12.1f, 17.3f};
+        m_amount = amount;
+        for (size_t i = 0; i < std::size(times); ++i) {
+            const float length = juce::jmax(1.0f, times[i] * amount * m_msToSamples);
+            m_lengths[i] = gliding ? length : std::round(length);
+        }
+    }
+
+    float process(int channel, float x)
+    {
+        static constexpr float g = 0.6f;
+        float y = x;
+        for (size_t i = 0; i < std::size(m_lines); ++i) {
+            const float delayed = m_lines[i].popSample(channel, m_lengths[i]);
+            const float fed = flushed(y + g * delayed);
+            m_lines[i].pushSample(channel, fed);
+            y = delayed - g * fed;
+        }
+        return x + juce::jmin(1.0f, m_amount * 20.0f) * (y - x);
+    }
+
+private:
+    LinearDelayLine m_lines[4];
+    float m_lengths[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    float m_amount = 0.0f;
+    float m_msToSamples = 48.0f;
+};
+
 // A regenerating stereo delay with a low-pass in the feedback loop, so repeats darken as they
-// decay. Ping-pong feeds the mono input into the left line and crosses the feedback.
+// decay. Ping-pong feeds the mono input into the left line and crosses the feedback. Low cut, wear
+// and blur also sit in the loop and build up from repeat to repeat; none of them ever adds gain,
+// so feedback alone decides whether the loop dies away.
 class DelayStage final : public AudioEffectProcessor
 {
 public:
     void setTimeMs(float ms) { m_timeMs.setTargetValue(juce::jlimit(1.0f, 2000.0f, ms)); }
     void setFeedback(float v) { m_feedback.setTargetValue(juce::jlimit(0.0f, 0.95f, v)); }
-    void setTone(float hz) { m_tone = hz; updateTone(); }
+    void setTone(float hz) { m_tone = hz; updateFilters(); }
     void setMix(float v) { m_mix.setTargetValue(juce::jlimit(0.0f, 1.0f, v)); }
     void setPingPong(float v) { m_pingPong = v >= 0.5f; }
+    void setLowCut(float hz) { m_lowCut = hz; updateFilters(); }
+    void setWear(float v) { m_wear.setTargetValue(juce::jlimit(0.0f, 1.0f, v)); }
+    void setBlur(float v) { m_blur.setTargetValue(juce::jlimit(0.0f, 1.0f, v)); }
+    void setDuck(float v) { m_ducker.setAmount(v); }
 
     void prepare(const juce::dsp::ProcessSpec &spec) override
     {
         m_sampleRate = spec.sampleRate;
         m_line.setMaximumDelayInSamples(static_cast<int>(spec.sampleRate * 2.05) + 2);
         m_line.prepare(spec);
+        m_diffuser.prepare(spec);
+        m_ducker.prepare(spec.sampleRate);
         m_timeMs.reset(spec.sampleRate, 0.1); // longer glide: a delay time jump is a pitch sweep
+        m_blur.reset(spec.sampleRate, 0.1);
         m_feedback.reset(spec.sampleRate, kParamRampSeconds);
         m_mix.reset(spec.sampleRate, kParamRampSeconds);
-        updateTone();
+        m_wear.reset(spec.sampleRate, kParamRampSeconds);
+        updateFilters();
         reset();
     }
 
@@ -378,27 +563,50 @@ public:
         const int channels = static_cast<int>(block.getNumChannels());
         const int frames = static_cast<int>(block.getNumSamples());
         for (int i = 0; i < frames; ++i) {
-            const float delay = m_timeMs.getNextValue() * static_cast<float>(m_sampleRate / 1000.0);
             const float feedback = m_feedback.getNextValue();
             const float mix = m_mix.getNextValue();
+            const float wear = m_wear.getNextValue();
+            const bool blurGliding = m_blur.isSmoothing();
+            const float blur = m_blur.getNextValue();
+            const float timeMs = m_timeMs.getNextValue();
+            // Blur spreads each repeat out behind its onset; starting it earlier keeps its middle
+            // on the beat.
+            const float delayMs = timeMs - juce::jmin(blur * Diffuser::kMaxSpreadMs, 0.5f * timeMs) + wobbleMs(wear);
+            const float delay = delayMs * static_cast<float>(m_sampleRate / 1000.0);
 
             float wet[2] = {};
+            float dryPeak = 0.0f;
             for (int channel = 0; channel < channels; ++channel) {
                 const float tap = m_line.popSample(channel, delay);
-                m_toneState[channel] += m_toneCoeff * (tap - m_toneState[channel]);
-                wet[channel] = m_toneState[channel];
+                m_toneState[channel] = flushed(m_toneState[channel] + m_toneCoeff * (tap - m_toneState[channel]));
+                // Off, the filter lets go of what it last tracked instead of holding it as an offset.
+                m_cutState[channel] = flushed(m_cutCoeff > 0.0f
+                                                  ? m_cutState[channel] + m_cutCoeff * (m_toneState[channel] - m_cutState[channel])
+                                                  : m_cutState[channel] * 0.999f);
+                const float x = m_toneState[channel] - m_cutState[channel];
+                const float driven = 2.0f * wear * x;
+                wet[channel] = x / std::sqrt(1.0f + driven * driven);
+                dryPeak = juce::jmax(dryPeak, std::abs(block.getSample(channel, i)));
             }
             const float left = block.getSample(0, i);
             const float right = channels > 1 ? block.getSample(1, i) : left;
+            float fed[2] = {left + wet[0] * feedback, right + wet[1] * feedback};
             if (m_pingPong && channels > 1) {
-                m_line.pushSample(0, 0.5f * (left + right) + wet[1] * feedback);
-                m_line.pushSample(1, wet[0] * feedback);
-            } else {
-                for (int channel = 0; channel < channels; ++channel)
-                    m_line.pushSample(channel, block.getSample(channel, i) + wet[channel] * feedback);
+                fed[0] = 0.5f * (left + right) + wet[1] * feedback;
+                fed[1] = wet[0] * feedback;
             }
-            for (int channel = 0; channel < channels; ++channel)
-                block.setSample(channel, i, block.getSample(channel, i) + wet[channel] * mix);
+            if (blur <= 0.0f && m_diffusing)
+                m_diffuser.reset(); // or the next blur would open with a scrap of old audio
+            m_diffusing = blur > 0.0f;
+            if (m_diffusing)
+                m_diffuser.setAmount(blur, blurGliding);
+            const float duck = m_ducker.gainFor(dryPeak);
+            for (int channel = 0; channel < channels; ++channel) {
+                if (m_diffusing)
+                    fed[channel] = m_diffuser.process(channel, fed[channel]);
+                m_line.pushSample(channel, flushed(fed[channel]));
+                block.setSample(channel, i, block.getSample(channel, i) + wet[channel] * mix * duck);
+            }
         }
     }
 
@@ -407,26 +615,61 @@ public:
         snapToTarget(m_timeMs);
         snapToTarget(m_feedback);
         snapToTarget(m_mix);
+        snapToTarget(m_wear);
+        snapToTarget(m_blur);
         m_line.reset();
+        m_diffuser.reset();
+        m_ducker.reset();
         m_toneState[0] = m_toneState[1] = 0.0f;
+        m_cutState[0] = m_cutState[1] = 0.0f;
+        m_wowPhase = m_flutterPhase = 0.0;
     }
 
 private:
-    void updateTone()
+    // Tape speed drift: a slow wow with a little faster flutter on top. Never negative, so it only
+    // ever reads later than the set time.
+    float wobbleMs(float wear)
     {
-        const double hz = juce::jlimit(20.0, m_sampleRate * 0.45, static_cast<double>(m_tone));
-        m_toneCoeff = static_cast<float>(1.0 - std::exp(-2.0 * juce::MathConstants<double>::pi * hz / m_sampleRate));
+        m_wowPhase += 0.6 / m_sampleRate;
+        m_wowPhase -= m_wowPhase >= 1.0 ? 1.0 : 0.0;
+        m_flutterPhase += 6.3 / m_sampleRate;
+        m_flutterPhase -= m_flutterPhase >= 1.0 ? 1.0 : 0.0;
+        if (wear <= 0.0f)
+            return 0.0f;
+        const double wow = 0.75 * (1.0 - std::cos(juce::MathConstants<double>::twoPi * m_wowPhase));
+        const double flutter = 0.03 * (1.0 - std::cos(juce::MathConstants<double>::twoPi * m_flutterPhase));
+        return wear * static_cast<float>(wow + flutter);
+    }
+
+    void updateFilters()
+    {
+        const auto coeff = [this](float cutoff) {
+            const double hz = juce::jlimit(20.0, m_sampleRate * 0.45, static_cast<double>(cutoff));
+            return static_cast<float>(1.0 - std::exp(-2.0 * juce::MathConstants<double>::pi * hz / m_sampleRate));
+        };
+        m_toneCoeff = coeff(m_tone);
+        m_cutCoeff = m_lowCut > 20.0f ? coeff(m_lowCut) : 0.0f; // the bottom of the knob is off
     }
 
     LinearDelayLine m_line{131072};
+    Diffuser m_diffuser;
+    Ducker m_ducker;
     juce::SmoothedValue<float> m_timeMs{350.0f};
     juce::SmoothedValue<float> m_feedback{0.4f};
     juce::SmoothedValue<float> m_mix{0.35f};
+    juce::SmoothedValue<float> m_wear;
+    juce::SmoothedValue<float> m_blur;
     double m_sampleRate = 48000.0;
+    double m_wowPhase = 0.0;
+    double m_flutterPhase = 0.0;
     float m_tone = 8000.0f;
+    float m_lowCut = 20.0f;
     float m_toneCoeff = 1.0f;
+    float m_cutCoeff = 0.0f;
     float m_toneState[2] = {};
+    float m_cutState[2] = {};
     bool m_pingPong = false;
+    bool m_diffusing = false;
 };
 
 // Mid/side width, then a balance pan: the centre is unity and panning only attenuates the far side.
@@ -504,6 +747,19 @@ std::unique_ptr<ChainProcessor> createPedal(std::string_view type, std::shared_p
         chain->bind("width", s, &ReverbStage::setWidth);
         chain->bind("mix", s, &ReverbStage::setMix);
         chain->bind("freeze", s, &ReverbStage::setFreeze);
+    } else if (type == "space") {
+        auto *s = chain->addStage<SpaceStage>();
+        chain->bind("decay", s, &SpaceStage::setDecay);
+        chain->bind("distance", s, &SpaceStage::setDistance);
+        chain->bind("tone", s, &SpaceStage::setTone);
+        chain->bind("mix", s, &SpaceStage::setMix);
+        chain->bind("size", s, &SpaceStage::setSize);
+        chain->bind("predelay", s, &SpaceStage::setPreDelay);
+        chain->bind("lowcut", s, &SpaceStage::setLowCut);
+        chain->bind("width", s, &SpaceStage::setWidth);
+        chain->bind("duck", s, &SpaceStage::setDuck);
+        chain->bind("movement", s, &SpaceStage::setMovement);
+        chain->bind("freeze", s, &SpaceStage::setFreeze);
     } else if (type == "convolution") {
         auto *s = chain->addStage<ConvolutionStage>(std::move(ir));
         chain->bind("mix", s, &ConvolutionStage::setMix);
@@ -517,6 +773,10 @@ std::unique_ptr<ChainProcessor> createPedal(std::string_view type, std::shared_p
         chain->bind("tone", s, &DelayStage::setTone);
         chain->bind("mix", s, &DelayStage::setMix);
         chain->bind("pingpong", s, &DelayStage::setPingPong);
+        chain->bind("lowcut", s, &DelayStage::setLowCut);
+        chain->bind("wear", s, &DelayStage::setWear);
+        chain->bind("blur", s, &DelayStage::setBlur);
+        chain->bind("duck", s, &DelayStage::setDuck);
     } else if (type == "pan") {
         auto *s = chain->addStage<PanStage>();
         chain->bind("pan", s, &PanStage::setPan);
