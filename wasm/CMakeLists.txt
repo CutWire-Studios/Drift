@@ -76,18 +76,18 @@ add_executable(drift-audio
     ${_juce}/modules/juce_dsp/juce_dsp.cpp
     ${_soundtouch_sources}
     juce_wasm_shim.cpp
-    ${_audio}/AudioEffectProcessor.cpp
-    ${_audio}/FilterProcessors.cpp
-    ${_audio}/DynamicsProcessors.cpp
-    ${_audio}/ModulationProcessors.cpp
-    ${_audio}/SoundTouchPitchProcessor.cpp
-    ${_audio}/AudioEffectFactory.cpp
-    ${_audio}/PedalCatalog.cpp
-    ${_audio}/WavReader.cpp
-    ${_audio}/AudioGraph.cpp
-    ${_audio}/GraphPedals.cpp
-    ${_audio}/GraphProcessor.cpp
-    ${_audio}/DriftGraphApi.cpp
+    ${_audio}/dsp/AudioEffectProcessor.cpp
+    ${_audio}/dsp/processors/FilterProcessors.cpp
+    ${_audio}/dsp/processors/DynamicsProcessors.cpp
+    ${_audio}/dsp/processors/ModulationProcessors.cpp
+    ${_audio}/dsp/processors/SoundTouchPitchProcessor.cpp
+    ${_audio}/dsp/AudioEffectFactory.cpp
+    ${_audio}/dsp/graph/PedalCatalog.cpp
+    ${_audio}/dsp/WavReader.cpp
+    ${_audio}/dsp/graph/AudioGraph.cpp
+    ${_audio}/dsp/graph/GraphPedals.cpp
+    ${_audio}/dsp/graph/GraphProcessor.cpp
+    ${_audio}/dsp/graph/DriftGraphApi.cpp
 )
 # juce_SystemStats_wasm.cpp calls emscripten_get_now() without including its header.
 set_source_files_properties(${_juce}/modules/juce_core/juce_core.cpp PROPERTIES
