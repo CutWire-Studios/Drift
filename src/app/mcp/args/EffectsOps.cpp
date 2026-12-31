@@ -156,6 +156,16 @@ struct glz::json_schema<drift::mcp::ApplyAudioEffectPresetArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::AssistEqualizerArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema effect_index{.description = "Position in the clip's audio effect stack", .minimum = 0};
+    schema goal{.description = "reduce_mud or add_clarity"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SyncAudioEffectTempoArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -569,6 +579,15 @@ void addEffectsOps(QList<RegisteredOp> &ops)
         .description = "Set every value of one of the effect's manifest presets (list_audio_effects({id}).presets) "
                        "as one undo step. A keyframed parameter keeps its keys and gets a new static value. Fails "
                        "not_found on an unknown preset or stack index.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAssistEqualizer>({
+        .name = "assist_equalizer",
+        .toolbox = "effects",
+        .when = "Reduce mud or add clarity",
+        .description = "Measure the clip's average spectrum and set one or two bands of its utility.eq to suit, by at "
+                       "most 4 dB: reduce_mud cuts lowmid between 150 and 500 Hz, add_clarity raises highmid between 2 "
+                       "and 5 kHz and the high shelf a little. One undo step. Replaces what those bands held. "
+                       "measured:false means the clip was silent or unreadable and typical values were used.",
     }));
     ops.append(makeOp<&McpDispatcher::opSyncAudioEffectTempo>({
         .name = "sync_audio_effect_tempo",

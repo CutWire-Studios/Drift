@@ -13,6 +13,7 @@
 #include "ui/timeline/TimelineViewState.h"
 #include "app/bin/SourceLabController.h"
 #include "app/bin/MediaRepairViews.h"
+#include "app/editor/sessions/EqCurveModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyframePropDef.h"
 #include "app/editor/sessions/KeyframeViews.h"
@@ -418,6 +419,20 @@ struct SourceLabAutoSplitOptionsQml
     Q_GADGET
     QML_FOREIGN(SourceLabAutoSplitOptions)
     QML_VALUE_TYPE(sourceLabAutoSplitOptions)
+};
+
+struct EqDotQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::EqDot)
+    QML_VALUE_TYPE(eqDot)
+};
+
+struct EqRegionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::EqRegion)
+    QML_VALUE_TYPE(eqRegion)
 };
 
 struct KeyframePointViewQml

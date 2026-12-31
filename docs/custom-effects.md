@@ -164,6 +164,9 @@ and an older Drift ignores them.
   until it fits `maxValue`).
 - A choice is the existing `"type": "enum"` with `"options": ["Plate", "Hall"]`; the value is the
   option's index.
+- `"editor": "equalizer"` (top level) shows the draggable equalizer curve above the sliders. It is for
+  a graph with an `eq` pedal, and every knob of that pedal must be a parameter with the knob's own id
+  as its identifier; copy them from the bundled `utility.eq`. Needs Drift 1.1.0.
 - `"presets": [ { "id": "wide", "displayName": "Wide", "values": { "space": 0.8 } } ]` adds preset
   chips. Applying one sets all its values as one undo step and leaves keyframes alone. A key the effect
   does not declare is ignored with a warning in the log, and values are clamped to the parameter's

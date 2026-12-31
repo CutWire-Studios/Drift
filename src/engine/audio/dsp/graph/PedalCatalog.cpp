@@ -1,5 +1,7 @@
 #include "engine/audio/dsp/graph/PedalCatalog.h"
 
+#include "engine/audio/dsp/ParametricEq.h"
+
 #include <juce_core/juce_core.h>
 
 #include <cmath>
@@ -28,6 +30,20 @@ KnobSpec toggle(const char *id, const char *label, float def = 0)
 KnobSpec choice(const char *id, const char *label, std::vector<const char *> options, float def = 0)
 {
     return {id, label, 0, float(options.size() - 1), def, Scale::Choice, "", {}, std::move(options)};
+}
+
+std::vector<KnobSpec> eqKnobs()
+{
+    std::vector<KnobSpec> knobs;
+    constexpr float range = static_cast<float>(kEqGainRangeDb);
+    for (const EqBandSpec &band : kEqBands) {
+        knobs.push_back(log(band.freqKey, band.freqLabel, float(band.minFreq), float(band.maxFreq), float(band.defaultFreq), "Hz"));
+        if (band.gainKey)
+            knobs.push_back(lin(band.gainKey, band.gainLabel, -range, range, 0, "dB"));
+        knobs.push_back(log(band.qKey, band.qLabel, float(band.minQ), float(band.maxQ), float(band.defaultQ), "Q"));
+    }
+    knobs.push_back(lin(kEqOutputKey, "Output", -range, range, 0, "dB"));
+    return knobs;
 }
 
 std::vector<PedalSpec> buildSpecs()
@@ -64,6 +80,8 @@ std::vector<PedalSpec> buildSpecs()
           lin("duck", "Duck", 0, 1, 0)}},
         {"pan", "Pan", "utility", 0, {lin("pan", "Pan", -1, 1, 0), lin("width", "Width", 0, 2, 1, "x")}},
         {"gain", "Gain", "utility", 0, {lin("gain", "Gain", -60, 24, 0, "dB")}},
+        // The longest ring is a narrow boost at the bottom of the range.
+        {"eq", "Equalizer", "utility", 300, eqKnobs()},
 
         // ---- utility ----
         {"classic.eq3", "3-Band EQ", "utility", 50,

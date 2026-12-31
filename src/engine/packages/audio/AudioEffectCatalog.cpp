@@ -4,6 +4,7 @@
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/audio/dsp/AudioEffectFactory.h"
+#include "engine/audio/dsp/ParametricEq.h"
 #include "engine/audio/dsp/WavReader.h"
 
 #include <QMutex>
@@ -67,6 +68,7 @@ struct AudioPresetDoc
 
 struct AudioManifestExtrasJson
 {
+    QString editor;
     std::vector<AudioParamExtraDoc> parameters;
     std::vector<AudioPresetDoc> presets;
 };
@@ -183,6 +185,19 @@ void parseAudioExtras(const QString &jsonText, AudioEffectEntry *entry)
         }
         if (meta.advanced || !meta.unit.isEmpty() || meta.logScale || meta.tempoSync)
             entry->paramMeta.insert(key, meta);
+    }
+
+    if (extras->editor == QLatin1String("equalizer")) {
+        bool complete = true;
+        for (const drift::EqBandSpec &band : drift::kEqBands) {
+            for (const char *key : {band.freqKey, band.gainKey, band.qKey})
+                complete = complete && (!key || specs.contains(QLatin1String(key)));
+        }
+        if (complete && specs.contains(QLatin1String(drift::kEqOutputKey)))
+            entry->editor = extras->editor;
+        else
+            qWarning("AudioEffectCatalog: %s: the equalizer editor needs a parameter for every knob of the eq pedal",
+                     qPrintable(entry->id));
     }
 
     QSet<QString> seen;

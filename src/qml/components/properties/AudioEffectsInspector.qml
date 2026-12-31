@@ -212,6 +212,18 @@ Item {
                     }
                 }
 
+                Loader {
+                    active: audioEffectCard.effectData.editor === "equalizer"
+                    visible: active
+                    width: parent.width
+                    opacity: audioEffectCard.effectEnabled ? 1 : 0.45
+                    sourceComponent: EqualizerEditor {
+                        track: EditorState.selectedTrack
+                        clip: EditorState.selectedClip
+                        effectIndex: audioEffectCard.index
+                    }
+                }
+
                 // One delegate for both groups: the plain parameters, then the advanced ones behind
                 // "More". Each Repeater shows only its half.
                 Component {

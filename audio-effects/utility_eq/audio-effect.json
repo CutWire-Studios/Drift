@@ -6,32 +6,279 @@
   "icon": "sliders-horizontal",
   "order": 100,
   "backend": "juce",
-  "processor": "eq3",
-  "prerollMs": 50,
+  "processor": "graph",
+  "prerollMs": 300,
+  "editor": "equalizer",
   "parameters": [
+    {
+      "identifier": "lowcut_freq",
+      "displayName": "Low Cut",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 2000,
+      "defaultValue": 20,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "lowcut_q",
+      "displayName": "Low Cut Resonance",
+      "type": "float",
+      "minValue": 0.5,
+      "maxValue": 4,
+      "defaultValue": 0.707,
+      "scale": "log",
+      "advanced": true
+    },
     {
       "identifier": "low",
       "displayName": "Low",
       "type": "float",
-      "minValue": -12,
-      "maxValue": 12,
-      "defaultValue": 0
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
+    },
+    {
+      "identifier": "low_freq",
+      "displayName": "Low Frequency",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 2000,
+      "defaultValue": 110,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "low_q",
+      "displayName": "Low Slope",
+      "type": "float",
+      "minValue": 0.4,
+      "maxValue": 1.5,
+      "defaultValue": 0.707,
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "lowmid",
+      "displayName": "Low Mid",
+      "type": "float",
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
+    },
+    {
+      "identifier": "lowmid_freq",
+      "displayName": "Low Mid Frequency",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 20000,
+      "defaultValue": 300,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "lowmid_q",
+      "displayName": "Low Mid Focus",
+      "type": "float",
+      "minValue": 0.3,
+      "maxValue": 10,
+      "defaultValue": 1,
+      "scale": "log",
+      "advanced": true
     },
     {
       "identifier": "mid",
       "displayName": "Mid",
       "type": "float",
-      "minValue": -12,
-      "maxValue": 12,
-      "defaultValue": 0
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
+    },
+    {
+      "identifier": "mid_freq",
+      "displayName": "Mid Frequency",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 20000,
+      "defaultValue": 1000,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "mid_q",
+      "displayName": "Mid Focus",
+      "type": "float",
+      "minValue": 0.3,
+      "maxValue": 10,
+      "defaultValue": 1.2,
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "highmid",
+      "displayName": "High Mid",
+      "type": "float",
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
+    },
+    {
+      "identifier": "highmid_freq",
+      "displayName": "High Mid Frequency",
+      "type": "float",
+      "minValue": 20,
+      "maxValue": 20000,
+      "defaultValue": 3500,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "highmid_q",
+      "displayName": "High Mid Focus",
+      "type": "float",
+      "minValue": 0.3,
+      "maxValue": 10,
+      "defaultValue": 1,
+      "scale": "log",
+      "advanced": true
     },
     {
       "identifier": "high",
       "displayName": "High",
       "type": "float",
-      "minValue": -12,
-      "maxValue": 12,
-      "defaultValue": 0
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
+    },
+    {
+      "identifier": "high_freq",
+      "displayName": "High Frequency",
+      "type": "float",
+      "minValue": 500,
+      "maxValue": 20000,
+      "defaultValue": 8000,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "high_q",
+      "displayName": "High Slope",
+      "type": "float",
+      "minValue": 0.4,
+      "maxValue": 1.5,
+      "defaultValue": 0.707,
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "highcut_freq",
+      "displayName": "High Cut",
+      "type": "float",
+      "minValue": 500,
+      "maxValue": 20000,
+      "defaultValue": 20000,
+      "unit": "Hz",
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "highcut_q",
+      "displayName": "High Cut Resonance",
+      "type": "float",
+      "minValue": 0.5,
+      "maxValue": 4,
+      "defaultValue": 0.707,
+      "scale": "log",
+      "advanced": true
+    },
+    {
+      "identifier": "output",
+      "displayName": "Output",
+      "type": "float",
+      "minValue": -18,
+      "maxValue": 18,
+      "defaultValue": 0,
+      "unit": "dB",
+      "advanced": true
     }
-  ]
+  ],
+  "presets": [
+    {
+      "id": "flat",
+      "displayName": "Flat",
+      "values": {"lowcut_freq": 20, "lowcut_q": 0.707, "low": 0, "low_freq": 110, "low_q": 0.707, "lowmid": 0, "lowmid_freq": 300, "lowmid_q": 1, "mid": 0, "mid_freq": 1000, "mid_q": 1.2, "highmid": 0, "highmid_freq": 3500, "highmid_q": 1, "high": 0, "high_freq": 8000, "high_q": 0.707, "highcut_freq": 20000, "highcut_q": 0.707, "output": 0}
+    },
+    {
+      "id": "voice",
+      "displayName": "Voice",
+      "values": {"lowcut_freq": 80, "lowcut_q": 0.707, "low": 0, "low_freq": 110, "low_q": 0.707, "lowmid": -2.5, "lowmid_freq": 280, "lowmid_q": 1, "mid": 0, "mid_freq": 1000, "mid_q": 1.2, "highmid": 2.5, "highmid_freq": 3500, "highmid_q": 1, "high": 1.5, "high_freq": 10000, "high_q": 0.707, "highcut_freq": 20000, "highcut_q": 0.707, "output": 0}
+    },
+    {
+      "id": "warm",
+      "displayName": "Warm",
+      "values": {"lowcut_freq": 20, "lowcut_q": 0.707, "low": 2.5, "low_freq": 140, "low_q": 0.707, "lowmid": 1, "lowmid_freq": 300, "lowmid_q": 1, "mid": 0, "mid_freq": 1000, "mid_q": 1.2, "highmid": -1.5, "highmid_freq": 4000, "highmid_q": 0.8, "high": -2, "high_freq": 8000, "high_q": 0.707, "highcut_freq": 20000, "highcut_q": 0.707, "output": 0}
+    },
+    {
+      "id": "bright",
+      "displayName": "Bright",
+      "values": {"lowcut_freq": 20, "lowcut_q": 0.707, "low": 0, "low_freq": 110, "low_q": 0.707, "lowmid": -1, "lowmid_freq": 300, "lowmid_q": 1, "mid": 0, "mid_freq": 1000, "mid_q": 1.2, "highmid": 1.5, "highmid_freq": 4500, "highmid_q": 0.8, "high": 3.5, "high_freq": 9000, "high_q": 0.707, "highcut_freq": 20000, "highcut_q": 0.707, "output": 0}
+    },
+    {
+      "id": "phone",
+      "displayName": "Phone",
+      "values": {"lowcut_freq": 350, "lowcut_q": 0.9, "low": 0, "low_freq": 110, "low_q": 0.707, "lowmid": 0, "lowmid_freq": 300, "lowmid_q": 1, "mid": 4, "mid_freq": 1500, "mid_q": 0.8, "highmid": 0, "highmid_freq": 3500, "highmid_q": 1, "high": 0, "high_freq": 8000, "high_q": 0.707, "highcut_freq": 3400, "highcut_q": 0.9, "output": 0}
+    },
+    {
+      "id": "rumble-cut",
+      "displayName": "Rumble Cut",
+      "values": {"lowcut_freq": 100, "lowcut_q": 0.707, "low": 0, "low_freq": 110, "low_q": 0.707, "lowmid": 0, "lowmid_freq": 300, "lowmid_q": 1, "mid": 0, "mid_freq": 1000, "mid_q": 1.2, "highmid": 0, "highmid_freq": 3500, "highmid_q": 1, "high": 0, "high_freq": 8000, "high_q": 0.707, "highcut_freq": 20000, "highcut_q": 0.707, "output": 0}
+    }
+  ],
+  "graph": {
+    "version": 1,
+    "chain": [
+      {
+        "id": "eq",
+        "type": "eq",
+        "knobs": {
+          "lowcut_freq": {"param": "lowcut_freq"},
+          "lowcut_q": {"param": "lowcut_q"},
+          "low": {"param": "low"},
+          "low_freq": {"param": "low_freq"},
+          "low_q": {"param": "low_q"},
+          "lowmid": {"param": "lowmid"},
+          "lowmid_freq": {"param": "lowmid_freq"},
+          "lowmid_q": {"param": "lowmid_q"},
+          "mid": {"param": "mid"},
+          "mid_freq": {"param": "mid_freq"},
+          "mid_q": {"param": "mid_q"},
+          "highmid": {"param": "highmid"},
+          "highmid_freq": {"param": "highmid_freq"},
+          "highmid_q": {"param": "highmid_q"},
+          "high": {"param": "high"},
+          "high_freq": {"param": "high_freq"},
+          "high_q": {"param": "high_q"},
+          "highcut_freq": {"param": "highcut_freq"},
+          "highcut_q": {"param": "highcut_q"},
+          "output": {"param": "output"}
+        }
+      }
+    ]
+  }
 }

@@ -174,6 +174,13 @@ target_compile_definitions(tst_audiotail PRIVATE
     DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
 drift_add_test(NAME AudioTail COMMAND tst_audiotail)
 
+qt_add_executable(tst_equalizer tst_equalizer.cpp)
+target_include_directories(tst_equalizer PRIVATE ../src)
+target_link_libraries(tst_equalizer PRIVATE Qt6::Test Qt6::Gui driftengine driftcore driftaudiodsp)
+target_compile_definitions(tst_equalizer PRIVATE
+    DRIFT_TEST_AUDIO_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/audio-effects")
+drift_add_test(NAME Equalizer COMMAND tst_equalizer)
+
 qt_add_executable(tst_beatsync tst_beatsync.cpp)
 target_include_directories(tst_beatsync PRIVATE ../src)
 target_link_libraries(tst_beatsync PRIVATE Qt6::Test Qt6::Core driftengine driftcore)

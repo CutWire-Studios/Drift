@@ -20,6 +20,7 @@
 #include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/capture/CaptureController.h"
 #include "app/jobs/audio/AudioAlignController.h"
+#include "app/jobs/audio/EqualizerController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
@@ -671,6 +672,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_voiceIsolation = new VoiceIsolationController(this, this);
     m_capture = new CaptureController(this, this);
     m_audioAlign = new AudioAlignController(this, this);
+    m_equalizer = new EqualizerController(this, this);
     m_color = new ColorController(this, this);
     m_blendPreview = new BlendPreviewController(this, this);
     m_keyframes = new KeyframeController(this, this);

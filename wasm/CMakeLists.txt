@@ -82,6 +82,7 @@ add_executable(drift-audio
     ${_audio}/dsp/processors/ModulationProcessors.cpp
     ${_audio}/dsp/processors/SoundTouchPitchProcessor.cpp
     ${_audio}/dsp/SpaceReverb.cpp
+    ${_audio}/dsp/ParametricEq.cpp
     ${_audio}/dsp/AudioEffectFactory.cpp
     ${_audio}/dsp/graph/PedalCatalog.cpp
     ${_audio}/dsp/WavReader.cpp

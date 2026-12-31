@@ -111,6 +111,8 @@ public:
     // setPlayheadUs without the composite, for a caller whose edit already schedules one.
     void resyncAudioAt(drift::TimeUs us);
     drift::TimeUs playheadUs() const { return m_playheadUs; }
+    // Follows one clip's sound while it plays; read it at playheadUs(), the moment being heard.
+    drift::AudioSpectrumTap &spectrumTap() const { return m_mixer.spectrumTap(); }
 
     void setLoopWorkArea(bool enabled) { m_loopWorkArea = enabled; }
     bool loopWorkArea() const { return m_loopWorkArea; }

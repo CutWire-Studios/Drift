@@ -425,6 +425,7 @@ struct ClipMix
     quint64 streamSalt;
     int depth;
     quint64 snapshotSerial;
+    drift::AudioSpectrumTap &spectrumTap;
 
     // A transition across a butt cut can play this clip into the media past its edges.
     drift::AudioTransitionEdge edge;
@@ -673,6 +674,8 @@ void accumulateClipAudio(ClipMix &mix, drift::TimeUs timelineStartUs, int sample
     }
 
     const int frames = static_cast<int>(qMin(static_cast<qsizetype>(sampleCount), chunk.size() / 2));
+    if (mix.spectrumTap.wants(clip.id))
+        mix.spectrumTap.write(chunk.constData(), frames, timelineStartUs, sampleRate);
     // Pan is a plain scalar, so it is constant across the block — hoisted out of the loop.
     float panL = 1.0f;
     float panR = 1.0f;
@@ -811,7 +814,7 @@ namespace {
 
 // Distinct from any clip id, which is always a UUID, so the bus can share the per-clip state hash
 // and be torn down by resetClipAudioState() on seek along with everything else.
-const QString kMasterBusStateKey = QStringLiteral("__master_bus__");
+const QString &kMasterBusStateKey = drift::AudioSpectrumTap::kMasterBus;
 
 // The audio-kind adjustments on each track's nested lanes append their effects to each of that
 // track's clips, which is the audio mirror of how a video lane folds into the clip's own layer
@@ -882,7 +885,8 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
         const size_t laneKey = adjustmentsForClip(trackLive, clip, live);
         ClipMix clipMix{.project = *project, .track = track, .clip = clip, .sampleRate = sampleRate,
                         .stateMutex = m_clipAudioMutex, .clipAudio = m_clipAudio, .trackLanes = lanes,
-                        .streamSalt = m_streamSalt, .depth = m_depth, .snapshotSerial = serial, .edge = {}, .state = {}};
+                        .streamSalt = m_streamSalt, .depth = m_depth, .snapshotSerial = serial,
+                        .spectrumTap = m_spectrumTap, .edge = {}, .state = {}};
         if (clipMix.begin())
             accumulateClipAudio(clipMix, timelineStartUs, sampleCount, interleavedStereoOut, live, laneKey, peakL, peakR);
     };
@@ -956,6 +960,8 @@ void AudioMixer::mix(drift::TimeUs timelineStartUs, int sampleCount, int sampleR
             rack.reset(timelineStartUs);
         if (active)
             rack.process(interleavedStereoOut, sampleCount, timelineStartUs);
+        if (m_spectrumTap.wants(kMasterBusStateKey))
+            m_spectrumTap.write(interleavedStereoOut, sampleCount, timelineStartUs, sampleRate);
     }
 
     if (m_masterMuted) {

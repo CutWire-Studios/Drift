@@ -299,7 +299,8 @@ Optional inspector hints (they never reach the DSP): a parameter may add "advanc
 "More"), "unit": "ms", "scale": "log" (needs minValue > 0) and "tempoSync": true (a millisecond time that gets
 1/4, 1/8, dotted and triplet buttons, halved to fit maxValue). A choice is "type": "enum" with "options": [...]
 (stored as the index). Top level "presets": [{"id": "wide", "displayName": "Wide", "values": {"space": 0.8}}]
-adds preset chips. Unknown keys are ignored with a warning.
+adds preset chips. Top level "editor": "equalizer" shows a draggable curve for an eq pedal whose every knob is a
+parameter of the same name, as in utility.eq. Unknown keys are ignored with a warning.
 )";
 
 QJsonArray processorTable()

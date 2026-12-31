@@ -245,6 +245,7 @@ private slots:
     void listEffectsNamesEnumOptions();
     void effectPresetHousekeeping();
     void audioChainOps();
+    void assistEqualizerOp();
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
@@ -565,11 +566,11 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops and the audio chain ops.
-    QVERIFY2(compactSize < 32250, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops and the audio chain ops and the equalizer op.
+    QVERIFY2(compactSize < 32300, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 15300, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe, scene template and audio chain ops
+    QVERIFY2(briefSize < 15320, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe, scene template and audio chain ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
@@ -13365,6 +13366,46 @@ void McpTest::audioChainOps()
     QVERIFY2(applied.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(applied).toJson()));
     QCOMPARE(call("apply_audio_chain", {{QStringLiteral("clip"), id}, {QStringLiteral("preset"), QStringLiteral("nope")}})
                  .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+}
+
+void McpTest::assistEqualizerOp()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("dull");
+    clip.type = drift::ClipType::Video;
+    clip.timelineDuration = drift::secondsToUs(2.0);
+    clip.srcOut = clip.timelineDuration;
+    state.project()->tracks()[0].clips.append(clip);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto assist = [&](int effectIndex, const QString &goal) {
+        return dispatcher.applyOne(QStringLiteral("assist_equalizer"),
+                                   {{QStringLiteral("clip"), QStringLiteral("dull")},
+                                    {QStringLiteral("effect_index"), effectIndex}, {QStringLiteral("goal"), goal}});
+    };
+    QCOMPARE(assist(0, QStringLiteral("louder")).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(assist(0, QStringLiteral("reduce_mud")).value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+
+    const auto add = [&](const QString &id) {
+        return dispatcher.applyOne(QStringLiteral("add_audio_effect"), {{QStringLiteral("clip"), QStringLiteral("dull")},
+                                                                        {QStringLiteral("effect"), id}});
+    };
+    QVERIFY(add(QStringLiteral("space.autopan")).value(QStringLiteral("ok")).toBool());
+    QCOMPARE(assist(0, QStringLiteral("reduce_mud")).value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QVERIFY(add(QStringLiteral("utility.eq")).value(QStringLiteral("ok")).toBool());
+
+    // The clip has no file, so there is nothing to measure.
+    const QJsonObject reply = assist(1, QStringLiteral("reduce_mud"));
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reply).toJson()));
+    QCOMPARE(reply.value(QStringLiteral("measured")).toBool(true), false);
+    const QJsonObject band = reply.value(QStringLiteral("bands")).toArray().at(0).toObject();
+    QCOMPARE(band.value(QStringLiteral("key")).toString(), QStringLiteral("lowmid"));
+    QCOMPARE(band.value(QStringLiteral("gain")).toDouble(), -3.0);
+    QCOMPARE(band.value(QStringLiteral("freq")).toDouble(), 300.0);
+    QVERIFY(!reply.value(QStringLiteral("message")).toString().isEmpty());
 }
 
 void McpTest::textResultRoundsNumbers()

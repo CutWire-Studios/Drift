@@ -827,6 +827,8 @@ add_library(driftaudiodsp ${DRIFT_LIB_TYPE}
     src/engine/audio/dsp/processors/SoundTouchPitchProcessor.cpp
     src/engine/audio/dsp/SpaceReverb.h
     src/engine/audio/dsp/SpaceReverb.cpp
+    src/engine/audio/dsp/ParametricEq.h
+    src/engine/audio/dsp/ParametricEq.cpp
     src/engine/audio/dsp/AudioEffectFactory.h
     src/engine/audio/dsp/AudioEffectFactory.cpp
     src/engine/audio/dsp/graph/PedalCatalog.h
@@ -1062,6 +1064,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/ml/audio/StemMask.cpp
     src/engine/audio/analysis/AudioFrameAnalysis.h
     src/engine/audio/analysis/AudioFrameAnalysis.cpp
+    src/engine/audio/analysis/EqAdvice.h
+    src/engine/audio/analysis/EqAdvice.cpp
     src/engine/ml/vision/detection/SceneDetect.h
     src/engine/ml/vision/detection/SceneDetect.cpp
     src/engine/diagnostics/sheets/FrameSheet.h
@@ -1184,6 +1188,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/looks/LookImport.cpp
     src/engine/audio/AudioMixer.h
     src/engine/audio/AudioMixer.cpp
+    src/engine/audio/AudioSpectrumTap.h
+    src/engine/audio/AudioSpectrumTap.cpp
     src/engine/ml/speech/transcription/WhisperTokenizer.h
     src/engine/ml/speech/transcription/WhisperTokenizer.cpp
     src/engine/ml/speech/transcription/WhisperTranscriber.h
@@ -1719,6 +1725,8 @@ qt_add_executable(drift
     src/ui/color/ColorWheelPad.cpp
     src/ui/color/CurveEdit.h
     src/ui/color/CurveEdit.cpp
+    src/ui/audio/EqCurveItem.h
+    src/ui/audio/EqCurveItem.cpp
     src/ui/keyframes/KeyframeDot.h
     src/ui/keyframes/KeyframeDot.cpp
     src/ui/keyframes/KeyframeLanesItem.h
@@ -1873,6 +1881,8 @@ target_sources(driftapp PRIVATE
     src/app/editor/sessions/KeyframeController.cpp
     src/app/editor/sessions/KeyframePointView.h
     src/app/editor/sessions/KeyframeViews.h
+    src/app/editor/sessions/EqCurveModel.h
+    src/app/editor/sessions/EqCurveModel.cpp
     src/app/editor/sessions/KeyframeRows.h
     src/app/editor/sessions/KeyframeRows.cpp
     src/app/editor/sessions/KeyframeRowsModel.h
@@ -1929,6 +1939,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/AudioAlignController.h
     src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp
+    src/app/jobs/audio/EqualizerController.h
+    src/app/jobs/audio/EqualizerController.cpp
     src/app/jobs/vision/RestoreController.h
     src/app/jobs/vision/RestoreController.cpp
     src/app/jobs/vision/FaceTrackingController.h
@@ -2705,6 +2717,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/ShapeCropSection.qml
         src/qml/components/properties/StabilizeInspector.qml
         src/qml/components/properties/AudioInspector.qml
+        src/qml/components/properties/EqualizerEditor.qml
         src/qml/components/properties/AudioEffectsInspector.qml
         src/qml/components/properties/SpeedFadeInspector.qml
         src/qml/components/properties/AnimationInspector.qml
@@ -3777,7 +3790,7 @@ endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
 target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
-    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/repair src/ui/theme
+    src/ui/audio src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/repair src/ui/theme
     src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})

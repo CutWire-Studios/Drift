@@ -117,6 +117,7 @@ struct EffectView
     Q_PROPERTY(QVariantList presets MEMBER presets FINAL)
     Q_PROPERTY(QString activePreset MEMBER activePreset FINAL)
     Q_PROPERTY(bool hasAdvanced MEMBER hasAdvanced FINAL)
+    Q_PROPERTY(QString editor MEMBER editor FINAL)
 public:
     QString catalogId;
     QString label;
@@ -134,6 +135,8 @@ public:
     QString activePreset;
     // Some parameter is "advanced" and sits behind the inspector's "More" row.
     bool hasAdvanced = false;
+    // Audio effects: the control shown above the sliders ("equalizer"), or "".
+    QString editor;
     bool operator==(const EffectView &) const = default;
 };
 

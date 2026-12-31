@@ -2875,6 +2875,19 @@ QJsonObject McpDispatcher::opApplyAudioEffectPreset(const ApplyAudioEffectPreset
     return ok(clipFeedback(ref, {{QStringLiteral("preset"), args.preset.trimmed()}}));
 }
 
+QJsonObject McpDispatcher::opAssistEqualizer(const AssistEqualizerArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    const bool mud = args.goal == QLatin1String("reduce_mud");
+    if (!mud && args.goal != QLatin1String("add_clarity"))
+        return err("bad_args", QStringLiteral("goal is reduce_mud or add_clarity"));
+    QJsonObject reply = m_controller->mcp()->assistEqualizer(
+        ref.track, ref.clip, args.effect_index, mud ? drift::EqHelp::ReduceMud : drift::EqHelp::AddClarity);
+    return reply.value(QStringLiteral("ok")).toBool() ? ok(clipFeedback(ref, reply)) : reply;
+}
+
 QJsonObject McpDispatcher::opSyncAudioEffectTempo(const SyncAudioEffectTempoArgs &args)
 {
     const ClipRef ref = resolveClip(clipRef(args));

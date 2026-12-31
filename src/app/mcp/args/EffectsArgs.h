@@ -130,6 +130,15 @@ struct ApplyAudioEffectPresetArgs
     QString preset;
 };
 
+struct AssistEqualizerArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    int effect_index{};
+    QString goal;
+};
+
 struct SyncAudioEffectTempoArgs
 {
     std::optional<QString> clip;

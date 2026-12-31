@@ -207,6 +207,7 @@ private:
     QJsonObject opRemoveAudioEffect(const RemoveAudioEffectArgs &args);
     QJsonObject opSetAudioEffectParam(const SetAudioEffectParamArgs &args);
     QJsonObject opApplyAudioEffectPreset(const ApplyAudioEffectPresetArgs &args);
+    QJsonObject opAssistEqualizer(const AssistEqualizerArgs &args);
     QJsonObject opSyncAudioEffectTempo(const SyncAudioEffectTempoArgs &args);
     QJsonObject opSetAudioChain(const SetAudioChainArgs &args);
     QJsonObject opSaveAudioChain(const SaveAudioChainArgs &args);

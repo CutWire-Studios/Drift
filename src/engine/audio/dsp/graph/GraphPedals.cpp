@@ -1,6 +1,7 @@
 #include "engine/audio/dsp/graph/GraphPedals.h"
 
 #include "engine/audio/dsp/AudioEffectFactory.h"
+#include "engine/audio/dsp/ParametricEq.h"
 #include "engine/audio/dsp/SpaceReverb.h"
 #include "engine/audio/dsp/processors/FilterProcessors.h"
 #include "engine/audio/dsp/graph/PedalCatalog.h"
@@ -470,6 +471,25 @@ private:
     float m_nyquistLimit = 20000.0f;
 };
 
+class EqStage final : public AudioEffectProcessor
+{
+public:
+    ParametricEq &eq() { return m_eq; }
+
+    void prepare(const juce::dsp::ProcessSpec &spec) override { m_eq.prepare(spec.sampleRate); }
+
+    void process(juce::dsp::AudioBlock<float> &block) override
+    {
+        m_eq.process(block.getChannelPointer(0), block.getNumChannels() > 1 ? block.getChannelPointer(1) : nullptr,
+                     static_cast<int>(block.getNumSamples()));
+    }
+
+    void reset() override { m_eq.reset(); }
+
+private:
+    ParametricEq m_eq;
+};
+
 // Four allpasses in series: each turns an echo into a short burst and leaves the level alone, so
 // one inside a feedback loop cannot make it run away. The burst length is what the amount sets,
 // which makes zero an exact bypass rather than a fixed extra delay.
@@ -728,6 +748,15 @@ std::unique_ptr<ChainProcessor> createPedal(std::string_view type, std::shared_p
         chain->bind("mode", s, &SvfStage::setMode);
         chain->bind("cutoff", s, &SvfStage::setCutoff);
         chain->bind("resonance", s, &SvfStage::setResonance);
+    } else if (type == "eq") {
+        ParametricEq *eq = &chain->addStage<EqStage>()->eq();
+        for (size_t band = 0; band < kEqBandCount; ++band) {
+            chain->bind(kEqBands[band].freqKey, [eq, band](float hz) { eq->setFrequency(band, hz); });
+            if (kEqBands[band].gainKey)
+                chain->bind(kEqBands[band].gainKey, [eq, band](float db) { eq->setGainDb(band, db); });
+            chain->bind(kEqBands[band].qKey, [eq, band](float q) { eq->setQ(band, q); });
+        }
+        chain->bind(kEqOutputKey, [eq](float db) { eq->setOutputDb(db); });
     } else if (type == "ladder") {
         auto *s = chain->addStage<LadderStage>();
         chain->bind("mode", s, &LadderStage::setMode);

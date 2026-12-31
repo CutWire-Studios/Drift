@@ -2,6 +2,7 @@
 
 #include "core/project/Project.h"
 #include "core/base/Time.h"
+#include "engine/audio/AudioSpectrumTap.h"
 #include "engine/audio/dsp/AudioEffectRack.h"
 #include "engine/audio/dsp/ClipAudioRetimer.h"
 
@@ -110,6 +111,9 @@ public:
     // GUI thread.
     static drift::TimeUs tailEndUs(const drift::Project &project, drift::TimeUs endUs, int sampleRate);
 
+    // A look at one clip's sound (or the master bus) as it is mixed, for a live spectrum.
+    drift::AudioSpectrumTap &spectrumTap() const { return m_spectrumTap; }
+
     void setMasterVolume(double volume) { m_masterVolume = volume; }
     double masterVolume() const { return m_masterVolume; }
     void setMasterMuted(bool muted) { m_masterMuted = muted; }
@@ -155,4 +159,5 @@ private:
     mutable QPair<float, float> m_masterMeterPeak{0.0f, 0.0f};
     quint64 m_streamSalt = 0;
     int m_depth = 0;
+    mutable drift::AudioSpectrumTap m_spectrumTap;
 };

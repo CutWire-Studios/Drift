@@ -820,6 +820,7 @@ QVariant effectViewToVariant(const EffectView &view)
     map.remove(QStringLiteral("presets"));
     map.remove(QStringLiteral("activePreset"));
     map.remove(QStringLiteral("hasAdvanced"));
+    map.remove(QStringLiteral("editor"));
     map.remove(QStringLiteral("icon"));
     map.remove(QStringLiteral("thumbnailPath"));
     QVariantList params;
@@ -889,6 +890,7 @@ EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift
             if (view.activePreset.isEmpty() && audioPresetMatches(preset, effect, *def))
                 view.activePreset = preset.id;
         }
+        view.editor = def->editor;
     }
     view.catalogId = effect.catalogId;
     view.label = def ? def->displayName : effect.name;
@@ -905,6 +907,7 @@ QVariant audioEffectViewToVariant(const EffectView &view)
     map.remove(QStringLiteral("presets"));
     map.remove(QStringLiteral("activePreset"));
     map.remove(QStringLiteral("hasAdvanced"));
+    map.remove(QStringLiteral("editor"));
     map.remove(QStringLiteral("compositorOnly"));
     map.remove(QStringLiteral("needsDepth"));
     map.remove(QStringLiteral("needsMask"));

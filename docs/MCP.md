@@ -1231,6 +1231,11 @@ Audio effect chains: `list_audio_effects({id})` rows carry `presets:[{id,label,v
 them, and a param carries `unit`, `advanced`, `logScale` or `tempoSync` only when the manifest set it (a
 choice is `type:"enum"` with `options`). `apply_audio_effect_preset({clip, effect_index, preset})` sets all its
 values as one undo step (keyframes are kept, the static value is replaced).
+`assist_equalizer({clip, effect_index, goal})` is the equalizer's "Reduce mud" (`reduce_mud`) and "Add clarity"
+(`add_clarity`): it measures the clip's average spectrum and sets the `lowmid` band, or `highmid` and `high`, by at
+most 4 dB as one undo step, replacing what those bands held. It returns `bands:[{key,gain,freq,q}]`, a one-line
+`message` and `measured` (false when the clip was silent or unreadable and typical values were used), and fails
+`not_found` when the effect is not an equalizer (add `utility.eq`).
 `sync_audio_effect_tempo({clip, effect_index, key, division})` sets a `tempoSync` param to `1/4`, `1/8`, `1/8d` or
 `1/8t` of a beat at the detected BPM, halved to fit the maximum; it fails `bad_args` until `detect_beats` has run.
 `set_audio_chain({clip, bypass?, ring?, swap_ab?})` bypasses the whole chain (undoable), lets reverb and echo

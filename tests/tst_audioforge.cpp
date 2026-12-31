@@ -222,6 +222,14 @@ private slots:
         QCOMPARE(audioMinAppVersion(moving), QStringLiteral("1.1.0"));
     }
 
+    void equalizerNeedsNewerAppAndDeclaresItsEditor()
+    {
+        const OpResult added = addPedal(emptyDoc(Kind::Audio, "Tone"), "eq");
+        QCOMPARE(audioMinAppVersion(added.doc), QStringLiteral("1.1.0"));
+        // The curve needs every knob on a slider of its own.
+        QVERIFY(!audioManifest(added.doc).contains("editor"));
+    }
+
     void recordingIrComesFromAssets()
     {
         ForgeDoc doc = emptyDoc(Kind::Audio, "Hall");

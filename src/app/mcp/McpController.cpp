@@ -24,6 +24,7 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/audio/AudioAlignController.h"
+#include "app/jobs/audio/EqualizerController.h"
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/render/BakeController.h"
@@ -5877,6 +5878,42 @@ QJsonObject McpController::duckUnder(int musicTrack, int musicClip, int overTrac
     if (restVaries)
         reply.insert(QStringLiteral("rest_varies"), true);
     return ok(reply);
+}
+
+QJsonObject McpController::assistEqualizer(int trackIndex, int clipIndex, int effectIndex, drift::EqHelp help)
+{
+    using namespace drift::mcp;
+    EqualizerController *equalizer = m_app->equalizer();
+    const std::optional<EqualizerController::Request> prepared =
+        equalizer->prepare(help, trackIndex, clipIndex, effectIndex);
+    if (!prepared)
+        return err("not_found", QStringLiteral("audio effect %1 is not an equalizer: add utility.eq first").arg(effectIndex));
+
+    const auto request = std::make_shared<EqualizerController::Request>(*prepared);
+    const auto spectrum = std::make_shared<drift::LongTermSpectrum>();
+    {
+        QEventLoop loop;
+        (void)QtConcurrent::run([request, spectrum, &loop]() {
+            *spectrum = drift::measureClipSpectrum(request->snapshot, request->sourceId, request->startUs,
+                                                   request->durationUs);
+            QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
+        });
+        loop.exec();
+    }
+    if (!equalizer->apply(*request, *spectrum))
+        return err("not_found", QStringLiteral("the equalizer was removed while the clip was being measured"));
+
+    QJsonArray bands;
+    for (const drift::EqMove &move : equalizer->lastMoves()) {
+        const drift::EqBandSpec &spec = drift::kEqBands[move.band];
+        bands.append(QJsonObject{{QStringLiteral("key"), QLatin1String(spec.gainKey)},
+                                 {QStringLiteral("gain"), move.gainDb},
+                                 {QStringLiteral("freq"), move.freq},
+                                 {QStringLiteral("q"), move.q}});
+    }
+    return ok({{QStringLiteral("measured"), !spectrum->isEmpty()},
+               {QStringLiteral("bands"), bands},
+               {QStringLiteral("message"), equalizer->lastMessage()}});
 }
 
 QJsonObject McpController::listFaceTrack(int trackIndex, int clipIndex) const

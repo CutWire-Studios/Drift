@@ -8,6 +8,8 @@
 #include "engine/encode/MediaEditor.h"
 #include "engine/encode/bake/BakeFile.h"
 #include "app/jobs/audio/AudioAlignController.h"
+#include "app/jobs/audio/EqualizerController.h"
+#include "engine/audio/dsp/ParametricEq.h"
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
 #include "app/mcp/McpController.h"
@@ -85,6 +87,7 @@
 #include "engine/encode/proxies/ProxyNaming.h"
 #include "engine/encode/proxies/ReverseProxyCache.h"
 #include "app/editor/PreferencesController.h"
+#include "app/editor/sessions/EqCurveModel.h"
 #include "app/editor/sessions/KeyframeController.h"
 #include "app/editor/sessions/KeyframeCurvesModel.h"
 #include "app/editor/sessions/KeyframeInteraction.h"
@@ -247,6 +250,10 @@ private slots:
     void pastedAudioEffectsAreDroppedOnClipsWithNoAudio();
     void audioEffectParamsKeyframeThroughTheGenericApi();
     void audioEffectPresetAppliesAsOneUndoStep();
+    void equalizerDragIsOneUndoStep();
+    void equalizerFollowsTheKeyframeRules();
+    void equalizerHelpersListenToTheClip();
+    void equalizerShowsTheSoundAtThePlayhead();
     void audioEffectTempoSyncConvertsAndClamps();
     void audioChainBypassAndRingUndo();
     void audioChainSwapAbIsUndoable();
@@ -14149,6 +14156,295 @@ void EditorStateTest::audioEffectPresetAppliesAsOneUndoStep()
             || state.selectedClipAudioEffects().value(0).activePreset != preset.id);
 
     QVERIFY(!state.applyAudioEffectPreset(0, 0, 0, QStringLiteral("no-such-preset")));
+}
+
+namespace {
+
+const auto kMouse = int(drift::manip::DragSession::Device::Mouse);
+const auto kTouch = int(drift::manip::DragSession::Device::Touch);
+
+bool equalizerInstalled()
+{
+    const AudioEffectEntry *eq = audioEffectDefForId(QStringLiteral("utility.eq"));
+    return eq && eq->editor == QLatin1String("equalizer");
+}
+
+// The Low Mid band's dot sits here with nothing changed.
+QPointF lowMidDot(const EqCurveModel &model)
+{
+    return {model.xOfHz(300.0), model.yOfDb(0.0)};
+}
+
+void aim(EqCurveModel &model, AppController &state, int track, int clip)
+{
+    model.setProperty("track", track);
+    model.setProperty("clip", clip);
+    model.setProperty("effectIndex", 0);
+    model.setPlot({10, 10, 400, 200});
+    model.setEqualizer(state.equalizer());
+}
+
+} // namespace
+
+void EditorStateTest::equalizerDragIsOneUndoStep()
+{
+    if (!equalizerInstalled())
+        QSKIP("the installed utility.eq has no equalizer editor");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("utility.eq"));
+    const int track = mediaTrackIndex(*state.project(), 0);
+    state.selectClip(track, 0);
+    QCOMPARE(state.selectedClipAudioEffects().value(0).editor, QStringLiteral("equalizer"));
+    const auto value = [&](const char *key) {
+        return audioParamOf(*state.project(), mediaClip(*state.project(), 0, 0), 0, QLatin1String(key));
+    };
+
+    EqCurveModel model;
+    aim(model, state, track, 0);
+    QCOMPARE(model.dots().size(), 7);
+    QCOMPARE(model.regions().size(), 5);
+    const int undoDepth = state.undoIndex();
+
+    // Away from every dot the press is not ours; a click alone changes nothing.
+    QVERIFY(!model.press({200, 30}, kMouse));
+    const QPointF dot = lowMidDot(model);
+    QVERIFY(!model.press(dot + QPointF(0, 20), kMouse));
+    QVERIFY(model.press(dot + QPointF(0, 20), kTouch));
+    model.release();
+    QCOMPARE(state.undoIndex(), undoDepth);
+    QCOMPARE(model.selected(), 2);
+
+    // Many moves, one step: 300 Hz to 600 Hz, 9 dB down.
+    QVERIFY(model.press(dot, kMouse));
+    const QPointF goal(model.xOfHz(600.0), model.yOfDb(-9.0));
+    for (int i = 1; i <= 10; ++i)
+        model.move(dot + (goal - dot) * i / 10.0, 0);
+    QVERIFY(model.dragging());
+    model.release();
+    QCOMPARE(state.undoIndex(), undoDepth + 1);
+    QCOMPARE(value("lowmid_freq"), 600.0);
+    QCOMPARE(value("lowmid"), -9.0);
+    // The dot follows the values, and the curve passes through it.
+    QVERIFY(qAbs(model.dots().at(2).x - goal.x()) < 0.5 && qAbs(model.dots().at(2).y - goal.y()) < 0.5);
+    QVERIFY(qAbs(drift::eqResponseDb(model.settings(), 600.0, 48000.0) + 9.0) < 0.1);
+
+    state.undo();
+    QCOMPARE(model.settings().bands[2].freq, 300.0);
+    QCOMPARE(model.settings().bands[2].gainDb, 0.0);
+
+    // Shift holds the drag to its longer axis.
+    QVERIFY(model.press(dot, kMouse));
+    model.move(dot + QPointF(4, 30), int(Qt::ShiftModifier));
+    model.release();
+    QCOMPARE(model.settings().bands[2].freq, 300.0);
+    QVERIFY(model.settings().bands[2].gainDb < -4.0);
+    state.undo();
+
+    // Cancelled, by the editor or by Esc from outside, it leaves nothing behind.
+    QVERIFY(model.press(dot, kMouse));
+    model.move(dot + QPointF(30, 30), 0);
+    model.cancel();
+    QVERIFY(model.press(dot, kMouse));
+    model.move(dot + QPointF(30, 30), 0);
+    state.drag()->cancel();
+    model.move(dot + QPointF(50, 50), 0);
+    model.release();
+    QCOMPARE(state.undoIndex(), undoDepth);
+    QCOMPARE(model.settings().bands[2].gainDb, 0.0);
+
+    // The wheel narrows the band under the pointer, a burst being one step, and only there.
+    QVERIFY(!model.wheel({200, 30}, 120));
+    QVERIFY(model.wheel(dot, 120));
+    QVERIFY(model.wheel(dot, 120));
+    state.drag()->commit();
+    QCOMPARE(state.undoIndex(), undoDepth + 1);
+    QVERIFY(value("lowmid_q") > 1.3);
+
+    // Fingers apart widen it, again as one step.
+    model.pinchBegin();
+    model.pinch(1.5);
+    model.pinch(4.0);
+    model.pinchEnd();
+    QCOMPARE(state.undoIndex(), undoDepth + 2);
+    QVERIFY(value("lowmid_q") < 0.4);
+
+    // Keys, then a double click back to the start.
+    model.nudge(1, 0, false);
+    model.nudge(0, 1, true);
+    state.drag()->commit();
+    QCOMPARE(state.undoIndex(), undoDepth + 3);
+    QCOMPARE(value("lowmid"), 2.0);
+    model.resetAt({model.dots().at(2).x, model.dots().at(2).y}, kMouse);
+    QCOMPARE(state.undoIndex(), undoDepth + 4);
+    QCOMPARE(value("lowmid"), 0.0);
+    QCOMPARE(value("lowmid_freq"), 300.0);
+    QCOMPARE(value("lowmid_q"), 1.0);
+
+    // A cut has no level: its dot stays on the line.
+    const QPointF cut(model.xOfHz(20.0), model.yOfDb(0.0));
+    QVERIFY(model.press(cut, kMouse));
+    model.move(cut + QPointF(80, 60), 0);
+    model.release();
+    QCOMPARE(model.dots().at(0).y, model.yOfDb(0.0));
+    QVERIFY(value("lowcut_freq") > 60.0);
+}
+
+void EditorStateTest::equalizerFollowsTheKeyframeRules()
+{
+    if (!equalizerInstalled())
+        QSKIP("the installed utility.eq has no equalizer editor");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("utility.eq"));
+    const int track = mediaTrackIndex(*state.project(), 0);
+    state.selectClip(track, 0);
+    state.setClipKeyframe(track, 0, QStringLiteral("afx.0.lowmid"), 0.0, 0.0);
+    const auto effect = [&] { return audioEffectsOf(*state.project(), mediaClip(*state.project(), 0, 0)).at(0); };
+
+    EqCurveModel model;
+    aim(model, state, track, 0);
+    state.setPlayheadSeconds(1.0);
+    const QPointF dot = lowMidDot(model);
+    QVERIFY(model.press(dot, kMouse));
+    model.move(dot + QPointF(0, 50), 0);
+    model.release();
+    // The keyed level gets a key at the playhead; the frequency, which has none, stays static.
+    QCOMPARE(effect().paramKeyframes.value(QStringLiteral("lowmid")).keyframes().size(), 2);
+    QVERIFY(effect().paramKeyframes.value(QStringLiteral("lowmid_freq")).isEmpty());
+
+    // The curve shows the values at the playhead.
+    const double there = model.settings().bands[2].gainDb;
+    QVERIFY(there < -8.0);
+    state.setPlayheadSeconds(0.0);
+    QTRY_COMPARE(model.settings().bands[2].gainDb, 0.0);
+}
+
+void EditorStateTest::equalizerHelpersListenToTheClip()
+{
+    if (!equalizerInstalled())
+        QSKIP("the installed utility.eq has no equalizer editor");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("muddy.wav"));
+    {
+        // Two seconds of noise with a hump at 400 Hz.
+        drift::ParametricEq hump;
+        hump.setFrequency(2, 400.0);
+        hump.setGainDb(2, 15.0);
+        hump.setQ(2, 2.0);
+        hump.prepare(48000.0);
+        hump.reset();
+        QRandomGenerator random(5);
+        std::vector<float> sound(96000);
+        for (float &v : sound)
+            v = 0.1f * float(random.generateDouble() * 2.0 - 1.0);
+        hump.process(sound.data(), nullptr, int(sound.size()));
+        QFile file(source);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QDataStream out(&file);
+        out.setByteOrder(QDataStream::LittleEndian);
+        const quint32 bytes = quint32(sound.size()) * 2;
+        out.writeRawData("RIFF", 4);
+        out << quint32(36 + bytes);
+        out.writeRawData("WAVEfmt ", 8);
+        out << quint32(16) << quint16(1) << quint16(1) << quint32(48000) << quint32(96000) << quint16(2) << quint16(16);
+        out.writeRawData("data", 4);
+        out << bytes;
+        for (const float v : sound)
+            out << qint16(qBound(-1.0f, v, 1.0f) * 32767.0f);
+    }
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.project()->tracks()[0].clips[0].path = source;
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("utility.eq"));
+    const int track = mediaTrackIndex(*state.project(), 0);
+    state.selectClip(track, 0);
+    const auto value = [&](int clip, const char *key) {
+        return audioParamOf(*state.project(), mediaClip(*state.project(), 0, clip), 0, QLatin1String(key));
+    };
+    // What the equaliser does already must not steer it.
+    QVERIFY(state.setAudioEffectParam(track, 0, 0, QStringLiteral("mid"), 12.0));
+    const int undoDepth = state.undoIndex();
+    EqCurveModel model;
+    aim(model, state, track, 0);
+
+    EqualizerController *equalizer = state.equalizer();
+    QVERIFY(!equalizer->reduceMud(track, 0, 1)); // no such effect
+    QVERIFY(equalizer->reduceMud(track, 0, 0));
+    QVERIFY(equalizer->busy());
+    QVERIFY(!equalizer->addClarity(track, 0, 0));
+    QTRY_VERIFY_WITH_TIMEOUT(!equalizer->busy(), 20000);
+    QCOMPARE(state.undoIndex(), undoDepth + 1);
+    QVERIFY2(value(0, "lowmid_freq") > 330.0 && value(0, "lowmid_freq") < 480.0,
+             qPrintable(QString::number(value(0, "lowmid_freq"))));
+    QVERIFY(value(0, "lowmid") <= -2.5 && value(0, "lowmid") >= -4.0);
+    QCOMPARE(value(0, "mid"), 12.0);
+    QVERIFY(model.message().contains(QStringLiteral("Low Mid")));
+
+    // Asking again changes nothing.
+    const double freq = value(0, "lowmid_freq");
+    QVERIFY(equalizer->reduceMud(track, 0, 0));
+    QTRY_VERIFY_WITH_TIMEOUT(!equalizer->busy(), 20000);
+    QCOMPARE(value(0, "lowmid_freq"), freq);
+
+    // The line about it goes when the change does.
+    while (state.undoIndex() > undoDepth)
+        state.undo();
+    QCOMPARE(model.settings().bands[2].gainDb, 0.0);
+    QVERIFY(model.message().isEmpty());
+
+    // A clip that cannot be read gets the fixed values, and says so.
+    state.addAudioEffect(track, 1, QStringLiteral("utility.eq"));
+    const int second = mediaTrackIndex(*state.project(), 0);
+    QVERIFY(equalizer->addClarity(second, 1, 0));
+    QTRY_VERIFY_WITH_TIMEOUT(!equalizer->busy(), 20000);
+    QCOMPARE(value(1, "highmid_freq"), 3200.0);
+    QCOMPARE(value(1, "highmid"), 2.5);
+    QCOMPARE(value(1, "high"), 1.0);
+    QVERIFY(equalizer->lastMessage().contains(QStringLiteral("typical")));
+}
+
+void EditorStateTest::equalizerShowsTheSoundAtThePlayhead()
+{
+    if (!equalizerInstalled())
+        QSKIP("the installed utility.eq has no equalizer editor");
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.selectClip(0, 0);
+    state.addAudioEffect(0, 0, QStringLiteral("utility.eq"));
+    const int track = mediaTrackIndex(*state.project(), 0);
+    state.setPlayheadSeconds(1.0);
+    EqCurveModel model;
+    aim(model, state, track, 0);
+    const QString clipId = mediaClip(*state.project(), 0, 0).id;
+    drift::AudioSpectrumTap &tap = state.playback()->spectrumTap();
+    QVERIFY(!tap.wants(clipId));
+
+    model.setListening(true);
+    QVERIFY(tap.wants(clipId));
+    QVERIFY(model.spectrum().empty());
+    // 200 Hz up to the playhead, 5 kHz after it, already mixed but not heard yet.
+    std::vector<float> block(96000 * 2);
+    for (int i = 0; i < 96000; ++i)
+        block[size_t(i) * 2] = block[size_t(i) * 2 + 1] =
+            0.5f * float(std::sin(2.0 * M_PI * (i < 48000 ? 200.0 : 5000.0) * i / 48000.0));
+    tap.write(block.data(), 96000, 0, 48000);
+    QTRY_VERIFY(!model.spectrum().empty());
+    const std::vector<float> &seen = model.spectrum();
+    const auto top = double(std::max_element(seen.begin(), seen.end()) - seen.begin());
+    QVERIFY(qAbs(20.0 * std::pow(1000.0, top / double(seen.size() - 1)) - 200.0) < 20.0);
+
+    model.setListening(false);
+    QVERIFY(!tap.wants(clipId));
+    QVERIFY(model.spectrum().empty());
 }
 
 void EditorStateTest::audioEffectTempoSyncConvertsAndClamps()

@@ -87,6 +87,7 @@ class DenoiseController;
 class VoiceIsolationController;
 class CaptureController;
 class AudioAlignController;
+class EqualizerController;
 class DepthController;
 class BakeController;
 class FaceTrackingController;
@@ -292,6 +293,7 @@ class AppController : public QObject
     friend class VoiceIsolationController;
     friend class CaptureController;
     friend class AudioAlignController;
+    friend class EqualizerController;
     friend class ColorController;
     friend class SceneGraphController;
     friend class SceneTemplateController;
@@ -334,6 +336,7 @@ class AppController : public QObject
     Q_MOC_INCLUDE("app/jobs/audio/VoiceIsolationController.h")
     Q_MOC_INCLUDE("app/jobs/capture/CaptureController.h")
     Q_MOC_INCLUDE("app/jobs/audio/AudioAlignController.h")
+    Q_MOC_INCLUDE("app/jobs/audio/EqualizerController.h")
     Q_MOC_INCLUDE("app/jobs/vision/DepthController.h")
     Q_MOC_INCLUDE("app/jobs/render/BakeController.h")
     Q_MOC_INCLUDE("app/jobs/vision/FaceTrackingController.h")
@@ -395,6 +398,7 @@ class AppController : public QObject
     Q_PROPERTY(CaptureController *capture READ capture CONSTANT FINAL)
     // Silence removal and audio sync. QML: EditorState.audioAlign.
     Q_PROPERTY(AudioAlignController *audioAlign READ audioAlign CONSTANT FINAL)
+    Q_PROPERTY(EqualizerController *equalizer READ equalizer CONSTANT FINAL)
     // Colour grade, finishing effects and looks. QML: EditorState.color.
     Q_PROPERTY(ColorController *color READ color CONSTANT FINAL)
     // The selected clip rendered in every blend mode. QML: EditorState.blendPreview.
@@ -661,6 +665,7 @@ public:
     VoiceIsolationController *voiceIsolation() const { return m_voiceIsolation; }
     CaptureController *capture() const { return m_capture; }
     AudioAlignController *audioAlign() const { return m_audioAlign; }
+    EqualizerController *equalizer() const { return m_equalizer; }
     ColorController *color() const { return m_color; }
     BlendPreviewController *blendPreview() const { return m_blendPreview; }
     KeyframeController *keyframes() const { return m_keyframes; }
@@ -3421,6 +3426,7 @@ protected:
     VoiceIsolationController *m_voiceIsolation = nullptr;
     CaptureController *m_capture = nullptr;
     AudioAlignController *m_audioAlign = nullptr;
+    EqualizerController *m_equalizer = nullptr;
     ColorController *m_color = nullptr;
     BlendPreviewController *m_blendPreview = nullptr;
     KeyframeController *m_keyframes = nullptr;

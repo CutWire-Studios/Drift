@@ -62,6 +62,9 @@ struct AudioEffectEntry
     QList<drift::EffectParamSpec> parameters;
     QMap<QString, AudioParamMeta> paramMeta; // by parameter key; absent means all defaults
     QList<AudioEffectPreset> presets;
+    // "editor": a control the inspector shows above the sliders. "equalizer" is the only one; it
+    // needs an "eq" pedal and the parameters named after its knobs (kEqBands).
+    QString editor;
     QString packageDir; // where it was loaded from; traces the entry back to its addon
     // Lucide file name (no extension) for the Audio FX browser card / inspector chip.
     QString icon;

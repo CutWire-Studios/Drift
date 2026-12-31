@@ -7,6 +7,8 @@
 #include <QHash>
 #include <QSet>
 
+#include <algorithm>
+
 namespace drift::forge {
 
 using audiofx::KnobSpec;
@@ -26,11 +28,26 @@ QString iconFor(const QString &type)
         {"classic.tape", "cassette-tape"}, {"classic.vinyl", "disc-3"}, {"classic.megaphone", "megaphone"},
         {"classic.muffled", "volume-x"}, {"classic.bandlimit", "phone"}, {"classic.underwater", "droplets"},
         {"classic.walkie", "radio-receiver"}, {"classic.compressor", "gauge"}, {"classic.deesser", "ear"},
-        {"classic.eq3", "sliders-horizontal"}, {"classic.gate", "door-closed"}, {"classic.leveler", "equal"},
+        {"eq", "sliders-horizontal"}, {"classic.eq3", "sliders-horizontal"}, {"classic.gate", "door-closed"}, {"classic.leveler", "equal"},
         {"classic.limiter", "maximize"}, {"classic.pitch", "rabbit"}, {"classic.darklord", "shield"},
         {"classic.vibrato", "activity"},
     };
     return icons.value(type, QStringLiteral("audio-lines"));
+}
+
+// An "eq" pedal with every knob a slider of the same name is what the inspector can draw a curve for.
+bool hasEqualizerSliders(const Rack &rack)
+{
+    const PedalSpec *spec = audiofx::pedalSpec("eq");
+    for (const RackItem &item : rack.chain) {
+        if (item.type == QLatin1String(spec->type)
+            && std::all_of(spec->knobs.cbegin(), spec->knobs.cend(), [&item](const KnobSpec &knob) {
+                   const QString id = QLatin1String(knob.id);
+                   return item.knobs.value(id).param == id;
+               }))
+            return true;
+    }
+    return false;
 }
 
 bool knobBindsOwnSlider(const PedalSpec &spec, const QString &knob, const QString &param)
@@ -82,7 +99,8 @@ QString audioMinAppVersion(const ForgeDoc &doc)
     bool usesSpace = false;
     const Rack rack = rackOf(doc);
     walkRack(rack.chain, [&](const RackItem &item, int) {
-        usesSpace = usesSpace || item.type == QLatin1String("space") || usesNewDelayKnobs(rack, item);
+        usesSpace = usesSpace || item.type == QLatin1String("space") || item.type == QLatin1String("eq")
+                    || usesNewDelayKnobs(rack, item);
     });
     return QString::fromLatin1(usesSpace ? kAudioSpaceAppVersion : kAudioGraphAppVersion);
 }
@@ -120,6 +138,8 @@ QJsonObject audioManifest(const ForgeDoc &doc)
         parameters.append(entry);
     }
     json["parameters"] = parameters;
+    if (hasEqualizerSliders(rack))
+        json["editor"] = QStringLiteral("equalizer");
     if (legacy.isEmpty()) {
         json["graph"] = rackGraphJson(doc);
         QStringList features{QStringLiteral("audio:graph")};

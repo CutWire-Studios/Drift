@@ -14,6 +14,7 @@
 #include "core/project/Project.h"
 #include "engine/audio/analysis/LoudnessMeter.h"
 #include "engine/audio/analysis/AudioDucking.h"
+#include "engine/audio/analysis/EqAdvice.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -409,6 +410,8 @@ public:
     QJsonObject duckUnder(int musicTrack, int musicClip, int overTrack,
                              const QStringList &overClips, const drift::DuckSettings &settings,
                              double sensitivity, const QString &method);
+    // Waits, with the event loop running, while the clip is measured off the GUI thread.
+    QJsonObject assistEqualizer(int trackIndex, int clipIndex, int effectIndex, drift::EqHelp help);
     QJsonObject listFaceTrack(int trackIndex, int clipIndex) const;
     QJsonObject listAddons() const;
     QJsonObject installAddon(const QString &id);

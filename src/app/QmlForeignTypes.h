@@ -29,6 +29,7 @@
 #include "app/editor/WorkspaceStore.h"
 #include "app/editor/keymap/Keymap.h"
 #include "app/editor/sessions/CurveEditorController.h"
+#include "app/editor/sessions/EqCurveModel.h"
 #include "app/editor/sessions/KeyframeController.h"
 #include "app/editor/sessions/KeyframeCurvesModel.h"
 #include "app/editor/sessions/KeyframeInteraction.h"
@@ -47,6 +48,7 @@
 #include "app/scenegraph/SceneGraphController.h"
 #include "app/scenegraph/SceneTemplateController.h"
 #include "app/jobs/audio/AudioAlignController.h"
+#include "app/jobs/audio/EqualizerController.h"
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/audio/VoiceLibrary.h"
@@ -315,6 +317,21 @@ struct AudioAlignControllerQml
     QML_FOREIGN(AudioAlignController)
     QML_NAMED_ELEMENT(AudioAlignController)
     QML_UNCREATABLE("Use EditorState.audioAlign")
+};
+
+struct EqualizerControllerQml
+{
+    Q_GADGET
+    QML_FOREIGN(EqualizerController)
+    QML_NAMED_ELEMENT(EqualizerController)
+    QML_UNCREATABLE("Use EditorState.equalizer")
+};
+
+struct EqCurveModelQml
+{
+    Q_GADGET
+    QML_FOREIGN(EqCurveModel)
+    QML_NAMED_ELEMENT(EqCurveModel)
 };
 
 struct BakeControllerQml
