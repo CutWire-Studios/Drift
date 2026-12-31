@@ -20139,6 +20139,22 @@
         <translation>트랙이 잠겨 있습니다</translation>
     </message>
     <message>
+        <source>Selected path is not a folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media bin isn&apos;t available. Nothing was relinked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A locked track holds a clip using these files; unlock it and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sub-clip added</source>
         <translation>하위 클립 추가됨</translation>
     </message>
@@ -24241,20 +24257,8 @@ If playback stutters, try another.</source>
         <source>Close</source>
         <translation type="unfinished">닫기</translation>
     </message>
-    <message numerus="yes">
-        <source>Relinked %n file(s), %1 still missing</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Relinked %n file(s)</source>
-        <translation type="unfinished">
-            <numerusform>파일 %n개 다시 연결됨</numerusform>
-        </translation>
-    </message>
     <message>
-        <source>Search folder for missing media</source>
+        <source>Relink missing media…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -24278,34 +24282,6 @@ If playback stutters, try another.</source>
         </translation>
     </message>
     <message>
-        <source>Relink folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Relink</source>
-        <translation type="unfinished">다시 연결</translation>
-    </message>
-    <message>
-        <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Old folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>D:/footage</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New folder</source>
-        <translation type="unfinished">새 폴더</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No problems found.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -24321,14 +24297,6 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove unused assets…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Relink folder…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Search folder for missing media…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -25944,6 +25912,137 @@ If playback stutters, try another.</source>
     <message>
         <source>The saved file does not match what was written. Your project is safe in the recovery list.</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RelinkMediaDialog</name>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s), %1 still missing</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform>파일 %n개 다시 연결됨</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search a folder and its subfolders recursively for missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search folder for missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prefix remap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace an old drive or folder prefix across all missing files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match transcoded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match files with the same name but a different media extension (e.g. .avi to .mov)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignore size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow matches whose file size differs from the original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Old folder (e.g. D:/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New folder (e.g. /mnt/Jellyfish/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation type="unfinished">새 폴더</translation>
+    </message>
+    <message>
+        <source>Match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scanning… %1 files checked, %2 matched</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">취소</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n missing</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 ready to relink</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All project media is online.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select match…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate file manually (also checks sibling files in the same folder)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relink %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Relink</source>
+        <translation type="unfinished">다시 연결</translation>
     </message>
 </context>
 <context>

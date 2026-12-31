@@ -62,6 +62,9 @@ struct glz::json_schema<drift::mcp::RelinkMediaArgs>
     schema from{.description = "Old folder or drive (absolute)"};
     schema to{.description = "New folder or drive (absolute)"};
     schema search_dir{.description = "Folder to search for missing files by name"};
+    schema remap{.description = "Explicit old-path to new-path map to apply directly (skips size check)"};
+    schema match_transcoded{.description = "With search_dir: also match files with the same stem and a different media extension"};
+    schema ignore_size{.description = "Allow matches whose file size differs from the original"};
     schema dry_run{.description = "Report only"};
 };
 
@@ -363,10 +366,13 @@ void addMediaOps(QList<RegisteredOp> &ops)
                        "{from:\"/mnt/hd/VIDEOS\", to:\"/mnt/x/VIDEOS\"} (from may be another platform's path, e.g. "
                        "\"D:/footage\"): each missing file under from is pointed at the same place under to (assets, "
                        "clips, masks, transcripts, effect files). {search_dir}: finds each missing asset's file by name "
-                       "under that folder; missing files of one name it can't tell apart (no known size, or the same "
+                       "under that folder; match_transcoded:true also matches the same stem with another media extension, "
+                       "and ignore_size:true skips the byte-size check. {remap}: applies an explicit {oldPath: newPath} "
+                       "map directly (skips size check, still checks existence and ownership; ignores dry_run). "
+                       "Missing files of one name it can't tell apart (no known size, or the same "
                        "one) aren't guessed, and a search cut short at 200,000 files relinks nothing. A file is only "
                        "relinked when it's there, isn't another asset's, and is the "
-                       "same size as before (when known); files still in place aren't touched. Returns {relinked:"
+                       "same size as before (unless ignore_size:true or remap); files still in place aren't touched. Returns {relinked:"
                        "[{from, to}], n (paths), matched (from/to only: paths under from), still_missing:[{path, "
                        "reason, tried?, asset?, candidates?}], still_missing_n, truncated?}; lists cut at 200. Error "
                        "locked when a locked track holds one of the clips (a dry_run can't foresee that). "

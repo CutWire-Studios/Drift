@@ -5640,6 +5640,106 @@ void McpTest::relinkMediaMovesAFolder()
     QJsonObject both = move;
     both.insert(QStringLiteral("search_dir"), dir.path());
     QCOMPARE(dispatcher.applyOne(QStringLiteral("relink_media"), both).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+
+    // Windows backslash paths, case-insensitive filename matches, and optional transcoded stem matching.
+    const QString nasDir = dir.filePath(QStringLiteral("nas/Sub"));
+    QVERIFY(QDir().mkpath(nasDir));
+    touch(nasDir + QStringLiteral("/WinClip.mov"), 12);
+    touch(nasDir + QStringLiteral("/caps_clip.mp4"), 12);
+    touch(nasDir + QStringLiteral("/CameraRaw.mov"), 24);
+    addAsset(QStringLiteral("win"), QStringLiteral("D:\\Footage\\WinClip.mov"), false);
+    addAsset(QStringLiteral("caps"), QStringLiteral("D:\\Footage\\CAPS_CLIP.MP4"), false);
+    addAsset(QStringLiteral("raw"), QStringLiteral("D:\\Footage\\CameraRaw.avi"), false);
+    project.assets()[QStringLiteral("raw")].sourceSize = 16;
+
+    reply = dispatcher.applyOne(QStringLiteral("relink_media"),
+                                {{QStringLiteral("search_dir"), dir.filePath(QStringLiteral("nas"))},
+                                 {QStringLiteral("dry_run"), true}});
+    QCOMPARE(project.asset(QStringLiteral("win"))->path, QStringLiteral("D:\\Footage\\WinClip.mov"));
+    QSet<QString> dryFrom;
+    for (const QJsonValue &row : reply.value(QStringLiteral("relinked")).toArray())
+        dryFrom.insert(row.toObject().value(QStringLiteral("from")).toString());
+    QVERIFY(dryFrom.contains(QStringLiteral("D:\\Footage\\WinClip.mov")));
+    QVERIFY(dryFrom.contains(QStringLiteral("D:\\Footage\\CAPS_CLIP.MP4")));
+    QVERIFY(!dryFrom.contains(QStringLiteral("D:\\Footage\\CameraRaw.avi")));
+
+    // With match_transcoded=true, CameraRaw.avi also matches CameraRaw.mov.
+    const drift::RelinkReport transDry = state.bin()->relinkMedia(
+        {{QStringLiteral("search_dir"), dir.filePath(QStringLiteral("nas"))},
+         {QStringLiteral("match_transcoded"), true},
+         {QStringLiteral("dry_run"), true}});
+    bool matchedRaw = false;
+    for (const drift::RelinkPair &pair : transDry.relinked)
+        if (pair.from == QLatin1String("D:\\Footage\\CameraRaw.avi") && pair.to == nasDir + QStringLiteral("/CameraRaw.mov"))
+            matchedRaw = true;
+    QVERIFY(matchedRaw);
+
+    // Async scan + manual sibling probe + batch apply.
+    QSignalSpy scanSpy(state.bin(), &MediaBinController::relinkScanFinished);
+    state.bin()->startRelinkScan(QUrl::fromLocalFile(dir.filePath(QStringLiteral("nas"))), true, false);
+    QVERIFY(scanSpy.wait(5000));
+    const drift::RelinkReport asyncReport = scanSpy.at(0).at(0).value<drift::RelinkReport>();
+    QVERIFY(!scanSpy.at(0).at(1).toBool());
+    QVERIFY(asyncReport.ok);
+    QVERIFY(asyncReport.n >= 3);
+
+    const QVariantMap siblingMap = state.bin()->probeRelinkCandidatesForFile(
+        QStringLiteral("D:\\Footage\\WinClip.mov"),
+        QUrl::fromLocalFile(nasDir + QStringLiteral("/WinClip.mov")),
+        true, false);
+    QCOMPARE(siblingMap.value(QStringLiteral("D:\\Footage\\CAPS_CLIP.MP4")).toString(),
+             nasDir + QStringLiteral("/caps_clip.mp4"));
+    QCOMPARE(siblingMap.value(QStringLiteral("D:\\Footage\\CameraRaw.avi")).toString(),
+             nasDir + QStringLiteral("/CameraRaw.mov"));
+
+    // RelinkMediaModel surgical row updates.
+    state.bin()->loadMissingForRelink();
+    RelinkMediaModel *model = state.bin()->relinkModel();
+    QVERIFY(model->count() >= 3);
+    QSignalSpy dataChangedSpy(model, &QAbstractItemModel::dataChanged);
+    state.bin()->setRelinkRowTarget(QStringLiteral("D:\\Footage\\WinClip.mov"),
+                                    nasDir + QStringLiteral("/WinClip.mov"));
+    QCOMPARE(model->resolvedCount(), 1);
+    QCOMPARE(dataChangedSpy.count(), 1);
+
+    const drift::RelinkReport applied = state.bin()->applyRelinkMap(siblingMap);
+    QVERIFY(applied.ok);
+    QCOMPARE(project.asset(QStringLiteral("win"))->path, nasDir + QStringLiteral("/WinClip.mov"));
+    QCOMPARE(project.asset(QStringLiteral("caps"))->path, nasDir + QStringLiteral("/caps_clip.mp4"));
+    QCOMPARE(project.asset(QStringLiteral("raw"))->path, nasDir + QStringLiteral("/CameraRaw.mov"));
+
+    // applyRelinkMap reports refused entries with reasons instead of dropping silently.
+    const QVariantMap badMap{
+        {QStringLiteral("D:\\Missing\\Ghost.mov"), nasDir + QStringLiteral("/does_not_exist.mov")},
+        {QStringLiteral("D:\\Missing\\Owned.mov"), nasDir + QStringLiteral("/WinClip.mov")},
+    };
+    drift::MediaAsset ghostAsset;
+    ghostAsset.id = QStringLiteral("ghost");
+    ghostAsset.name = QStringLiteral("Ghost.mov");
+    ghostAsset.path = QStringLiteral("D:\\Missing\\Ghost.mov");
+    ghostAsset.kind = drift::MediaKind::Video;
+    project.addAsset(ghostAsset);
+    drift::MediaAsset ownedTargetAsset;
+    ownedTargetAsset.id = QStringLiteral("owned_target");
+    ownedTargetAsset.name = QStringLiteral("Owned.mov");
+    ownedTargetAsset.path = QStringLiteral("D:\\Missing\\Owned.mov");
+    ownedTargetAsset.kind = drift::MediaKind::Video;
+    project.addAsset(ownedTargetAsset);
+
+    const drift::RelinkReport badReport = state.bin()->applyRelinkMap(badMap);
+    QVERIFY(badReport.ok);
+    QCOMPARE(badReport.n, 0);
+    QCOMPARE(badReport.still_missing.size(), 2);
+    bool sawNoFile = false;
+    bool sawAlreadyOwned = false;
+    for (const drift::RelinkRow &row : badReport.still_missing) {
+        if (row.reason == QLatin1String("no file there"))
+            sawNoFile = true;
+        if (row.reason.contains(QLatin1String("already uses")))
+            sawAlreadyOwned = true;
+    }
+    QVERIFY(sawNoFile);
+    QVERIFY(sawAlreadyOwned);
 }
 
 namespace {
