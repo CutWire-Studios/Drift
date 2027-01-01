@@ -836,6 +836,10 @@ drift_add_test(NAME AudioSpace COMMAND tst_audiospace)
 qt_add_executable(tst_spatialaudio tst_spatialaudio.cpp)
 target_include_directories(tst_spatialaudio PRIVATE ../src)
 target_link_libraries(tst_spatialaudio PRIVATE Qt6::Test driftaudiodsp)
+# It compiles the filters of SpatialDsp.h itself, which are only exact without fused multiply-adds.
+if(DRIFT_NO_FP_CONTRACT)
+    target_compile_options(tst_spatialaudio PRIVATE "${DRIFT_NO_FP_CONTRACT}")
+endif()
 drift_add_test(NAME SpatialAudio COMMAND tst_spatialaudio)
 
 qt_add_executable(tst_ears tst_ears.cpp)
