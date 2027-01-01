@@ -5139,6 +5139,54 @@
         <translation>ක්ලිප් පෑන් යාවත්කාලීන කරන ලදී</translation>
     </message>
     <message>
+        <source>Give the position as x, y, z or as direction, height, distance, not both.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D sound values must be numbers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No such clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This clip has no audio to place in 3D.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit 3D sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on 3D sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn off 3D sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room amount</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound motion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D sound changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rotation snapped</source>
         <translation>භ්‍රමණය ස්නැප් විය</translation>
     </message>
@@ -6109,6 +6157,58 @@
     <message>
         <source>Audio effect updated</source>
         <translation>ශ්‍රව්‍ය ප්‍රයෝගය යාවත්කාලීන විය</translation>
+    </message>
+    <message>
+        <source>Apply audio effect preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effect preset applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bypass audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effects bypassed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effects enabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let audio effects ring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut audio effects at clip end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effects ring out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effects cut at clip end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap audio chain A/B</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio chain %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply audio chain</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This stack uses “%1”, which isn’t installed — it won’t show. Open Extras to install it.</source>
@@ -7754,6 +7854,14 @@
         <translation>Audio Forge හි නව ශ්‍රව්‍ය ප්‍රයෝගයක් සාදන්න</translation>
     </message>
     <message>
+        <source>My chains</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio effect stacks you saved with Save chain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My Audio Effects</source>
         <translation>මගේ ශ්‍රව්‍ය ප්‍රයෝග</translation>
     </message>
@@ -7926,8 +8034,76 @@
         <translation>අගයක් කීෆ්‍රේම කිරීමට දියමන්තියක් තට්ටු කරන්න, නැතහොත් ඔබ ඇදගෙන යන විට ස්වයංක්‍රීයව එකක් එක් කිරීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
+        <source>Bypass all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hear the clip without any of these effects. Settings are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A/B: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap this chain with a second one to compare. The second chain is not saved with the project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save chain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save these audio effects to My chains in the Audio FX browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save audio chain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let it ring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reverb and echo continue after the clip ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My chain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Audio effect settings</source>
         <translation>ශ්‍රව්‍ය ප්‍රයෝග සැකසීම්</translation>
+    </message>
+    <message>
+        <source>1/4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1/8</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1/8 dotted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1/8 triplet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detect beats first to sync to the tempo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detect beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation type="unfinished">තවත්</translation>
     </message>
 </context>
 <context>
@@ -8398,6 +8574,10 @@
         <translation>මැද</translation>
     </message>
     <message>
+        <source>Pan is off while 3D sound is on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Audio track</source>
         <translation>ශ්‍රව්‍ය ට්‍රැකය</translation>
     </message>
@@ -8484,6 +8664,145 @@
     <message>
         <source>Download speech recognition (about 670 MB)</source>
         <translation>කථන හඳුනාගැනීම බාගන්න (මෙගාබයිට් 670ක් පමණ)</translation>
+    </message>
+</context>
+<context>
+    <name>AudioInspectorSpatialSection</name>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">කිසිවක් නැත</translation>
+    </message>
+    <message>
+        <source>Small room</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Living room</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation type="unfinished">ස්ටුඩියෝ</translation>
+    </message>
+    <message>
+        <source>Hall</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cathedral</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outdoors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D Sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place this clip around the listener instead of panning it left and right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation type="unfinished">දිශාව</translation>
+    </message>
+    <message>
+        <source>deg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">උස</translation>
+    </message>
+    <message>
+        <source>Distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>m</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">පළල</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation type="unfinished">චලනය (Motion)</translation>
+    </message>
+    <message>
+        <source>Still</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orbit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Seconds per turn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation type="unfinished">තත් %1</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation type="unfinished">තත්</translation>
+    </message>
+    <message>
+        <source>3D sound changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clockwise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Front, right, back, left, seen from above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Anticlockwise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room amount</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a room under Project below to hear the room.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished">ව්‍යාපෘතිය</translation>
+    </message>
+    <message>
+        <source>Listening on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speakers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Headphones mode is baked into exports and sounds right only on headphones.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -11572,6 +11891,160 @@
     </message>
 </context>
 <context>
+    <name>EarLibrary</name>
+    <message>
+        <source>The ears could not be saved. Check the free space on the disk.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This SOFA file has too few directions to place sounds with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The directions in this SOFA file do not surround the head.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some of the recordings in this SOFA file are silent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The left and right ear in this SOFA file do not fit together.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation type="unfinished">සම්මත</translation>
+    </message>
+    <message>
+        <source>Ears %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file could not be opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is larger than 200 MB.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The ears need a name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only imported ears can be renamed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only imported ears can be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The ears could not be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is damaged or is not a SOFA file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This SOFA file holds %1 data. Drift needs SimpleFreeFieldHRIR.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This SOFA file does not hold impulse responses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This SOFA file was not recorded at two ears.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This SOFA file is a recording of a room, not of ears alone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sample rate of this SOFA file is not supported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EarsPicker</name>
+    <message>
+        <source>Ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard (ears missing)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The head the headphones sound is made for</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ears only change the sound on headphones. Switch Listening on to Headphones to choose them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>People hear direction differently. Try each one and keep the one where sounds in front seem to be in front. It applies to the whole project and to exports.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The ears this project uses are not on this computer, so the standard ears play. Import the same file again to bring them back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Importing…</source>
+        <translation type="unfinished">ආයාත කරමින්…</translation>
+    </message>
+    <message>
+        <source>Import ears…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the head measurements in a SOFA file (.sofa)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SOFA files (*.sofa)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename these ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove these ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">නම වෙනස් කරන්න</translation>
+    </message>
+    <message>
+        <source>Remove these ears?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">ඉවත් කරන්න</translation>
+    </message>
+    <message>
+        <source>Projects that use them play with the standard ears until you import the file again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>EasingPicker</name>
     <message>
         <source>My easing %1</source>
@@ -12377,6 +12850,14 @@
         <translation>සුරකින ලද පෙරසැකසුම් නොමැත</translation>
     </message>
     <message>
+        <source>No saved chains</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tune a clip&apos;s audio effects, then use “Save chain” in the properties Audio tab to keep them here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tune a clip&apos;s effects, then use “Save as preset…” in the properties Effects tab to keep them here.</source>
         <translation>ක්ලිප් එකක ප්‍රයෝග සකසා, ඒවා මෙහි තබා ගැනීමට ගුණාංග වල ඇති ප්‍රයෝග පටිත්තෙහි “පෙරසැකසුමක් ලෙස සුරකින්න…” භාවිත කරන්න.</translation>
     </message>
@@ -13021,6 +13502,151 @@
     </message>
 </context>
 <context>
+    <name>EqCurveModel</name>
+    <message>
+        <source>Rumble</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Traffic, wind, handling noise and deep bass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Too much here sounds boxy or muffled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Body</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The core of voices and instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Presence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear consonants and attack; too much is harsh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Air</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Breath, sparkle and hiss</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">අක්‍රියයි</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation type="unfinished">%1 kHz</translation>
+    </message>
+    <message>
+        <source>focus %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2 dB, %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjust equalizer</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EqualizerController</name>
+    <message>
+        <source>%1 Hz</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation type="unfinished">%1 kHz</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
+        <source>%1 turned down %2 at %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 turned up %2 at %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1. The clip could not be measured, so these are typical values.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, chosen from this clip&apos;s sound.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reduce mud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add clarity</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EqualizerEditor</name>
+    <message>
+        <source>Equalizer, %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reduce mud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listens to the clip and turns its muddy low mids down a little</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add clarity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listens to the clip and turns up the highs that make it clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause to edit: this value is recorded as keyframes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listening to the clip...</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExportDialog</name>
     <message>
         <source>Export</source>
@@ -13298,6 +13924,25 @@
     <message>
         <source>Estimate — varies with content</source>
         <translation>ඇස්තමේන්තුව — අන්තර්ගතය අනුව වෙනස් වේ</translation>
+    </message>
+</context>
+<context>
+    <name>ExportDialogSpatialRow</name>
+    <message>
+        <source>3D sound for</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Headphones mode is baked into the file and sounds right only on headphones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speakers</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16343,6 +16988,30 @@
         <translation>නැංගුරම Z</translation>
     </message>
     <message>
+        <source>3D Sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound left/right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound up/down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound front/back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room amount</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Feather</source>
         <translation>Feather (මෘදු දාර)</translation>
     </message>
@@ -16567,6 +17236,26 @@
     <message>
         <source>Volume</source>
         <translation>ශබ්ද මට්ටම</translation>
+    </message>
+    <message>
+        <source>Sound left/right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound up/down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound front/back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sound width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room amount</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Mask X</source>
@@ -22304,6 +22993,10 @@
         <source>Volume &amp; Fades (volume keyframes, in/out ramps)</source>
         <translation>ශබ්ද මට්ටම සහ Fades (ශබ්ද මට්ටමේ කීෆ්‍රේම, ඇතුල්/පිට රැම්ප්)</translation>
     </message>
+    <message>
+        <source>3D Sound (position, motion, room)</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>Audio Effects (%n effect(s))</source>
         <translation>
@@ -24119,6 +24812,34 @@ If playback stutters, try another.</source>
     <message>
         <source>Recovered unsaved work</source>
         <translation>නොසුරකින ලද කාර්යයන් ප්‍රතිසාධනය කරන ලදී</translation>
+    </message>
+    <message>
+        <source>Listening mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listening mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ears</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ears updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open that file.</source>
+        <translation type="unfinished">එම ගොනුව විවෘත කිරීමට නොහැකි විය.</translation>
     </message>
     <message>
         <source>Couldn’t read the recovery file</source>
@@ -33845,6 +34566,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Select a clip in the media bin to preview it here.</source>
         <translation>එය මෙහි පෙරදසුන් කිරීමට මාධ්‍ය බඳුනෙන් ක්ලිප් එකක් තෝරන්න.</translation>
+    </message>
+</context>
+<context>
+    <name>SpatialParamRow</name>
+    <message>
+        <source>3D sound changed</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
