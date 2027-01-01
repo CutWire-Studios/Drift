@@ -537,6 +537,7 @@ void TestStorage::locationPathsAreUnchanged()
         {Location::TextStyles, a("text-styles")},
         {Location::TitleTemplates, a("title-templates")},
         {Location::TextAnimations, a("text-animations")},
+        {Location::Ears, a("ears")},
         {Location::Logs, l("logs")},
         {Location::Crashes, l("crashes")},
     };
