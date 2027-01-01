@@ -406,6 +406,10 @@
         "loader": "SceneTemplates"
       },
       {
+        "pattern": "resources/hrtf/*.hrtf",
+        "loader": "Ears"
+      },
+      {
         "pattern": "src/qml/**/*.qml",
         "loader": "qml"
       },
