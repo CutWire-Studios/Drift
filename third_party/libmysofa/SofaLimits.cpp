@@ -7,6 +7,7 @@ extern "C" {
 #include <zlib.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <cerrno>
 #ifdef _MSC_VER
