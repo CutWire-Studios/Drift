@@ -483,16 +483,14 @@ void EqualizerTest::cost()
         eq.reset();
         const std::vector<float> in = noise(480);
         std::vector<float> left(480), right(480);
-        timespec from{}, to{};
-        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &from);
+        const std::clock_t from = std::clock();
         for (int block = 0; block < 6000; ++block) { // a minute of sound
             left = right = in;
             if (moving)
                 eq.setGainDb(3, block % 2 ? 6.0 : -6.0);
             eq.process(left.data(), right.data(), 480);
         }
-        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &to);
-        return (double(to.tv_sec - from.tv_sec) + double(to.tv_nsec - from.tv_nsec) * 1e-9) / 60.0 * 100.0;
+        return double(std::clock() - from) / CLOCKS_PER_SEC / 60.0 * 100.0;
     };
     qInfo("CPU of one core at 48 kHz stereo: flat %.4f %%, all bands %.4f %%, all bands and one gliding %.4f %%",
           measure(EqSettings(), false), measure(busy(), false), measure(busy(), true));
